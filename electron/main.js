@@ -136,7 +136,7 @@ function createWindow() {
     ...b,
     title: APP_TITLE,
     show: false,
-    backgroundColor: '#faf3e8',
+    backgroundColor: '#f4efe6',
     autoHideMenuBar: IS_WIN, // в Windows меню скрыто; Alt показывает его
     ...(process.platform === 'linux' && fs.existsSync(ICON_PATH) ? { icon: ICON_PATH } : {}),
     webPreferences: {
@@ -209,7 +209,7 @@ function createWindow() {
     if (SMOKE) return finishSmoke(5, { rendererGone: details.reason });
     if (details.reason !== 'clean-exit' && mainWindow && !mainWindow.isDestroyed()) {
       dialog
-        .showMessageBox(mainWindow, { type: 'error', title: APP_NAME, message: 'Окно программы перестало работать', detail: 'Нажмите «Перезапустить» — ваши мерки и профили сохранены.', buttons: ['Перезапустить', 'Закрыть программу'], defaultId: 0, cancelId: 1, noLink: true })
+        .showMessageBox(mainWindow, { type: 'error', title: APP_NAME, message: 'Окно программы перестало работать', detail: 'Нажмите «Перезапустить» — ваши настройки и избранное сохранены.', buttons: ['Перезапустить', 'Закрыть программу'], defaultId: 0, cancelId: 1, noLink: true })
         .then((r) => (r.response === 0 ? mainWindow.reload() : app.quit()));
     }
   });
@@ -444,7 +444,7 @@ function start() {
       applicationName: APP_NAME,
       applicationVersion: VERSION,
       copyright: '© 2026 Раскрой. Свободная программа (лицензия MIT).',
-      credits: 'Бесплатная программа для построения выкроек одежды по вашим меркам.\nРаботает без интернета.',
+      credits: 'Бесплатная программа для лазерной резки фанеры: 10 макетов, раскладка на A4, SVG/DXF.\nРаботает без интернета.',
     });
     if (IS_MAC && !app.isPackaged && fs.existsSync(ICON_PATH)) app.dock.setIcon(ICON_PATH);
     createWindow();

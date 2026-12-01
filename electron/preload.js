@@ -40,7 +40,7 @@ contextBridge.exposeInMainWorld('raskroy', {
     return ipcRenderer.invoke('raskroy:show-in-folder', String(path || ''));
   },
 
-  /** Открыть сохранённый в этом сеансе файл (PDF и т. п.) программой по умолчанию. */
+  /** Открыть сохранённый в этом сеансе файл (SVG и т. п.) программой по умолчанию. */
   openFile(path) {
     return ipcRenderer.invoke('raskroy:open-file', String(path || ''));
   },

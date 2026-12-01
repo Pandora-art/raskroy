@@ -16,7 +16,7 @@ function polyline(pts, layer = 'CUT', sheetH = 297) {
 export function sheetDxf(sheet, { kerf = 0, sheetW = 210, sheetH = 297, title = '' } = {}) {
   const L = [];
   const pair = (code, value) => L.push(String(code), String(value));
-  pair(999, `RASKROY ${title || 'list ' + (sheet.index + 1)}`);
+  pair(999, `RASKROY ${String(title || 'list ' + (sheet.index + 1)).replace(/[^\x20-\x7E]/g, ' ') }`);
   pair(0, 'SECTION'); pair(2, 'HEADER');
   pair(9, '$ACADVER'); pair(1, 'AC1009');
   pair(9, '$INSUNITS'); pair(70, 4);

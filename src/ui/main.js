@@ -348,7 +348,9 @@ function renderStage() {
     return;
   }
   stage.innerHTML = sheetPreviewSvg(sheet, { sheetW: config.sheetW, sheetH: config.sheetH, margin: config.margin });
-  stage.style.maxWidth = `${Math.round(340 * state.zoom)}px`;
+  const maxH = Math.min(window.innerHeight * 0.56, 520);
+  const fitW = Math.min(420, Math.max(240, maxH - 44) * (config.sheetW / config.sheetH));
+  stage.style.maxWidth = `${Math.round(fitW * state.zoom)}px`;
 }
 
 function renderStats() {
@@ -548,6 +550,8 @@ function renderConverter() {
   const tabs = document.getElementById('conv-sheet-tabs');
   if (!prepared || !prepared.layout || !prepared.layout.sheets.length) {
     tabs.innerHTML = '';
+    stage.classList.add('is-empty');
+    stage.style.maxWidth = '100%';
     stage.innerHTML = `<div class="conv-empty"><svg viewBox="0 0 120 90" aria-hidden="true"><rect x="8" y="8" width="44" height="30" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="62" y="20" width="36" height="52" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M20 70c14-18 36-24 56-26" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 4"/></svg><b>${conv.files.length ? 'Не удалось разложить' : 'Пока пусто'}</b><span>${conv.files.length ? 'Проверьте предупреждения слева или попробуйте другой файл.' : 'Добавьте SVG или DXF — здесь появится раскладка на листах A4.'}</span></div>`;
     document.getElementById('conv-stats').innerHTML = '';
     document.getElementById('conv-actions').hidden = true;
@@ -555,10 +559,12 @@ function renderConverter() {
     return;
   }
   const sheets = prepared.layout.sheets;
+  stage.classList.remove('is-empty');
   if (conv.sheet >= sheets.length) conv.sheet = 0;
   tabs.innerHTML = sheets.map((s, i) => `<button type="button" class="${i === conv.sheet ? 'active' : ''}" data-conv-sheet="${i}">Лист ${i + 1}</button>`).join('');
   stage.innerHTML = sheetPreviewSvg(sheets[conv.sheet], { sheetW: config.sheetW, sheetH: config.sheetH, margin: config.margin });
-  stage.style.maxWidth = '340px';
+  const maxH = Math.min(window.innerHeight * 0.56, 520);
+  stage.style.maxWidth = `${Math.round(Math.min(420, Math.max(240, maxH - 44) * (config.sheetW / config.sheetH)))}px`;
   const s = prepared.layout.stats;
   document.getElementById('conv-stats').innerHTML = [
     [`${prepared.parts.length}`, plural(prepared.parts.length, 'деталь', 'детали', 'деталей')],
