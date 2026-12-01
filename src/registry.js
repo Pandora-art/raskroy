@@ -20,7 +20,16 @@ export function prepareModel(id, cfg = {}) {
     kerf: config.kerf,
     allowRotate: true,
   });
-  return { model, config, params: built.params, parts: built.parts, layout, notes: built.notes || [] };
+  const prepared = { model, config, params: built.params, parts: built.parts, layout, notes: built.notes || [] };
+  prepared.warnings = modelWarnings(prepared);
+  prepared.stats = {
+    ...layout.stats,
+    sheets: layout.sheets.length,
+    parts: layout.items.length,
+    partCount: built.parts.reduce((s, p) => s + (p.qty || 1), 0),
+    area: built.parts.reduce((s, p) => s + Math.abs(area(p.outline)) * (p.qty || 1), 0),
+  };
+  return prepared;
 }
 
 /** Предупреждения для человека: деталь не влезла, контур самопересекается, отверстие снаружи. */
