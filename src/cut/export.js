@@ -93,6 +93,44 @@ export function previewAll(prepared) {
   const gap = 12;
   const W = sheets.length * config.sheetW + (sheets.length - 1) * gap;
   const H = config.sheetH;
-  const parts = sheets.map((s, i) => `<g transform="translate(${i * (config.sheetW + gap)},0)">${sheetPreviewSvg(s, { sheetW: config.sheetW, sheetH: config.sheetH, margin: config.margin })}</g>`);
+  const parts = sheets.map((s, i) => {
+    const inner = sheetPreviewSvg(s, { sheetW: config.sheetW, sheetH: config.sheetH, margin: config.margin })
+      .replace(/^<svg[^>]*>/, '')
+      .replace(/<\/svg>$/, '');
+    return `<g transform="translate(${i * (config.sheetW + gap)},0)">${inner}</g>`;
+  });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">${parts.join('')}</svg>`;
+}
+
+
+/** Экспорт импортированного набора (конвертер). */
+export function importExport(prepared, config) {
+  const files = [];
+  const base = 'raskroy-converter';
+  prepared.layout.sheets.forEach((sheet, i) => {
+    files.push({ name: `${base}-list-${i + 1}.svg`, text: sheetCutSvg(sheet, { kerf: config.kerf, sheetW: config.sheetW, sheetH: config.sheetH, title: `Импорт, лист ${i + 1}` }) });
+    files.push({ name: `${base}-list-${i + 1}.dxf`, text: sheetDxf(sheet, { kerf: config.kerf, sheetW: config.sheetW, sheetH: config.sheetH, title: `Импорт, лист ${i + 1}` }) });
+  });
+  const lines = [];
+  lines.push('РАСКРОЙ — импортированные контуры');
+  lines.push('='.repeat(48));
+  lines.push('');
+  lines.push(`Деталей: ${prepared.parts.length}, листов: ${prepared.layout.sheets.length}`);
+  lines.push(`Фанера: ${config.thickness} мм, ширина реза: ${config.kerf} мм`);
+  lines.push(`Лист: ${config.sheetW} × ${config.sheetH} мм, поля ${config.margin} мм`);
+  lines.push(`Длина реза: ${(prepared.layout.stats.cutLength / 1000).toFixed(2)} м, оценка: ~${prepared.layout.stats.minutes} мин`);
+  lines.push('');
+  lines.push('Детали:');
+  prepared.parts.forEach((p, i) => {
+    const b = bbox(p.outline);
+    lines.push(`  Деталь ${i + 1} — ${b.w.toFixed(1)} × ${b.h.toFixed(1)} мм, отверстий: ${p.holes.length}`);
+  });
+  lines.push('');
+  lines.push('Файлы: SVG и DXF по листам, миллиметры, масштаб 1:1. Красный слой / CUT — рез.');
+  lines.push('Проверьте посадку на тестовом пазе; при необходимости измените зазор/масштаб в конвертере.');
+  lines.push('');
+  lines.push('© 2026 Раскрой.');
+  files.push({ name: 'README.txt', text: '\ufeff' + lines.join('\r\n') + '\r\n' });
+  const zip = makeZip(files);
+  return { files, zip, base };
 }
