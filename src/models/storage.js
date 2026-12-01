@@ -108,7 +108,7 @@ export const keyHolder = {
     const back = plate(W, H, xs.map((x) => ({ cx: x, cy: Math.round(H * 0.58), w: t + fit, h: 18 })), { r: 12 });
     back.holes.push(circlePts(22, 14, 3.2), circlePts(W - 22, 14, 3.2));
     const hook = dedupe([
-      [0, 0], [42, 0], [42, -8], [50, -8], [50, 10], [0, 10],
+      [-t, 0], [42, 0], [42, -8], [50, -8], [50, 10], [-t, 10],
     ]);
     return {
       parts: [

@@ -770,6 +770,7 @@ function wire() {
   document.getElementById('dl-svg').onclick = () => downloadCurrentSheet('svg').catch((e) => toast(String(e.message || e)));
   document.getElementById('dl-dxf').onclick = () => downloadCurrentSheet('dxf').catch((e) => toast(String(e.message || e)));
   document.getElementById('dl-zip').onclick = () => downloadZip().catch((e) => toast(String(e.message || e)));
+  document.getElementById('top-zip').onclick = () => downloadZip().catch((e) => toast(String(e.message || e)));
 
   // конвертер
   document.getElementById('drop').onclick = () => document.getElementById('file-input').click();

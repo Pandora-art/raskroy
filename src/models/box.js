@@ -52,7 +52,7 @@ export function boxKit({ W, D, H, t = 3, fit = 0.12, b = 6, finger = 12, margin 
     makePart('side', 'Стенка боковая', side, { qty: 2, note: 'Шипы по бокам и в дно' }),
   ];
   if (divider) {
-    const div = wallOutline({ w: sideW, h: H - 12, t, fit, side: 'none' });
+    const div = wallOutline({ w: sideW, h: H - 12 + t + 0.9, t, fit, side: 'none' });
     parts.push(makePart('divider', 'Перегородка', div, { note: 'Вставляется в паз дна' }));
   }
   return { parts, baseW, baseD };

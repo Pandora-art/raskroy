@@ -34,8 +34,8 @@ export const phoneStand = {
       { cx: baseW / 2, cy: 14, w: W + fit, h: t + fit },
       { cx: baseW / 2, cy: D - 16, w: W + fit, h: t + fit },
     ], { r: 8 });
-    const back = plate(W, H, [{ cx: W / 2, cy: 18, w: 40, h: 8 }], { r: 6 });
-    const lip = plate(W, 24, [], { r: 5 });
+    const back = plate(W, H + t + 0.9, [{ cx: W / 2, cy: 18, w: 40, h: 8 }], { r: 6 });
+    const lip = plate(W, 24 + t + 0.9, [], { r: 5 });
     return {
       parts: [
         makePart('base', 'Дно', base.outline, { holes: base.holes, note: 'Два паза: под бортик и заднюю стенку' }),
@@ -78,13 +78,13 @@ export const tabletStand = {
       { cx: W / 2, cy: 16, w: W - 56 + fit, h: t + fit },
     ], { r: 10 });
     const profile = dedupe([
-      [0, 35],
+      [0, H - 35],
       [sideDepth - 10, 0],
       [sideDepth, 10],
-      [sideDepth, H],
-      [0, H],
+      [sideDepth, H + t + 0.9],
+      [0, H + t + 0.9],
     ]);
-    const lip = plate(W - 56, 35, [], { r: 6 });
+    const lip = plate(W - 56, 35 + t + 0.9, [], { r: 6 });
     return {
       parts: [
         makePart('base', 'Дно', base.outline, { holes: base.holes, note: 'Пазы под боковины и бортик' }),
@@ -123,7 +123,7 @@ export const headphoneStand = {
     const postW = 70;
     const barL = p.bar;
     const base = plate(W, D, [{ cx: W / 2, cy: D / 2, w: t + fit, h: postW + fit }], { r: 8 });
-    const post = plate(postW, H, [{ cx: postW / 2, cy: 25, w: t + fit, h: 40 }], { r: 6 });
+    const post = plate(postW, H + t + 0.9, [{ cx: postW / 2, cy: 25, w: t + fit, h: 40 }], { r: 6 });
     const bar = dedupe([
       [0, 0], [28, 0], [48, 8], [barL / 2, 13], [barL - 48, 8], [barL - 28, 0], [barL, 0],
       [barL, 40], [0, 40],
