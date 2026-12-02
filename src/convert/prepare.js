@@ -19,7 +19,7 @@ export function joinContours(paths, tol = TOL) {
     const pts = dedupe(p.pts, 0.01);
     if (pts.length < 2) continue;
     if (p.closed || dist(pts[0], pts[pts.length - 1]) <= tol) {
-      doubles.push({ pts, closed: true });
+      doubles.push({ pts, closed: true, frame: !!p.frame });
     } else open.push({ pts: pts.slice(), closed: false });
   }
   const used = new Array(open.length).fill(false);
@@ -109,6 +109,18 @@ export function contoursToParts(paths, { removePageFrame = true } = {}) {
   }
   let closed = loops.filter((p) => p.closed);
   if (!closed.length) return { parts: [], dropped, warnings };
+
+  if (removePageFrame) {
+    closed = closed.filter((p) => {
+      if (!p.frame) return true;
+      const hasInside = closed.some((q) => q !== p && insidePoly(p.pts, q.pts));
+      if (hasInside) {
+        warnings.push('Рамка листа удалена — оставлены только детали.');
+        return false;
+      }
+      return true;
+    });
+  }
 
   if (removePageFrame && closed.length > 1) {
     const all = bbox(closed.flatMap((p) => p.pts));

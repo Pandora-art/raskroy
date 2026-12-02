@@ -138,4 +138,34 @@ export const headphoneStand = {
   },
 };
 
-export default [phoneStand, tabletStand, headphoneStand];
+export const bookends = {
+  id: 'bookends',
+  name: 'Подставка для книг',
+  category: 'desk',
+  level: 1,
+  summary: 'Пара L-образных упоров: книги стоят ровно',
+  tags: ['2 детали', 'без сборки', 'книги'],
+  info: {
+    about: 'Два зеркальных L-образных упора. Книги ставятся между ними, вес книг прижимает длинную ножку к столу.',
+    steps: ['Поставьте упоры на стол на расстоянии стопки книг.', 'Вставьте книги между вертикальными стенками.'],
+    tips: ['Для тяжёлых альбомов увеличьте глубину ножки до 140 мм.', 'Наклейте под ножки тонкий войлок.'],
+  },
+  params: [
+    { id: 'depth', label: 'Глубина ножки', type: 'number', min: 80, max: 140, step: 5, default: 110, unit: 'мм', help: 'Чем длиннее ножка, тем устойчивее.' },
+    { id: 'height', label: 'Высота стенки', type: 'number', min: 100, max: 180, step: 5, default: 140, unit: 'мм' },
+    { id: 'back', label: 'Ширина стенки', type: 'number', min: 20, max: 45, step: 1, default: 28, unit: 'мм' },
+  ],
+  build({ p }) {
+    const d = p.depth;
+    const h = p.height;
+    const back = Math.min(p.back, d - 20);
+    const outline = [[0, 0], [0, h], [d, h], [d, h - 18], [back, h - 18], [back, 0]];
+    return {
+      parts: [
+        { id: 'bookend', name: 'Упор для книг', qty: 2, mirror: true, outline, holes: [], note: 'Пара: левый и правый' },
+      ],
+    };
+  },
+};
+
+export default [phoneStand, tabletStand, headphoneStand, bookends];

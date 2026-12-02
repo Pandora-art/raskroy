@@ -1,17 +1,26 @@
 // Каталог моделей «Раскроя».
 import desk from './desk.js';
+import kitchen from './kitchen.js';
 import storage from './storage.js';
 import decor from './decor.js';
 import toys from './toys.js';
+import extra from './extra.js';
+import flat from './flat.js';
+import practical from './practical.js';
+import collection100 from './collection100.js';
 
-export const MODELS = [...desk, ...storage, ...decor, ...toys];
+export const MODELS = [...desk, ...kitchen, ...storage, ...decor, ...toys, ...extra, ...flat, ...practical, ...collection100];
 
 export const CATEGORIES = [
   { id: 'all', name: 'Все модели' },
   { id: 'desk', name: 'Для стола' },
+  { id: 'kitchen', name: 'Кухня' },
   { id: 'storage', name: 'Хранение' },
   { id: 'decor', name: 'Декор' },
   { id: 'toys', name: 'Игрушки' },
+  { id: 'holiday', name: 'Праздник' },
+  { id: 'stationery', name: 'Канцелярия' },
+  { id: 'garden', name: 'Сад' },
 ];
 
 export const LEVELS = { 1: 'Просто', 2: 'Средне', 3: 'Сложно' };

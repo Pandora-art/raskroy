@@ -349,12 +349,16 @@ export function parseSvg(text, { unit = 'auto' } = {}) {
     const isSkipped = skip > 0 || skipTags.has(name);
     if (!isSkipped) {
       const shapes = shapePolylines(name, attrs);
+      const docW = root?.vb ? root.vb[2] : root?.w || 0;
+      const docH = root?.vb ? root.vb[3] : root?.h || 0;
+      const frameShape = name === 'rect' && String(attrs.fill || '').toLowerCase() === 'none' && docW > 0 && docH > 0 &&
+        Number(attrs.width) >= docW * 0.9 && Number(attrs.height) >= docH * 0.9;
       for (const sh of shapes) {
         const pts = sh.pts.map((p) => {
           const q = applyM(transform, p);
           return [(q[0] - (root?.ox || 0)) * (root?.s || 1), (q[1] - (root?.oy || 0)) * (root?.s || 1)];
         });
-        if (pts.length >= 2) paths.push({ pts, closed: sh.closed, source: name });
+        if (pts.length >= 2) paths.push({ pts, closed: sh.closed, source: name, frame: frameShape });
       }
       if (name === 'use') warnings.push('Тег <use> не поддерживается — вставьте содержимое символа в документ.');
     }

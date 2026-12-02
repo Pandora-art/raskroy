@@ -18,6 +18,9 @@ const MIME_EXT = {
   'text/html': 'html',
   'text/csv': 'csv',
   'application/zip': 'zip',
+  'application/dxf': 'dxf',
+  'image/vnd.dxf': 'dxf',
+  'application/x-dxf': 'dxf',
 };
 const FILTER_NAMES = {
   pdf: 'Документ PDF',
@@ -29,6 +32,7 @@ const FILTER_NAMES = {
   html: 'Веб-страница',
   csv: 'Таблица CSV',
   zip: 'Архив ZIP',
+  dxf: 'Чертёж DXF',
 };
 /** Расширения, которые можно открывать системной программой (openFile): остальные — только «показать в папке». */
 const OPENABLE_EXT = new Set(['pdf', 'svg', 'png', 'jpg', 'txt', 'json', 'csv']);
@@ -160,7 +164,7 @@ const ABOUT_DETAIL = (version) =>
   [
     `Версия ${version}`,
     '',
-    'Бесплатная программа для лазерной резки фанеры: 10 готовых макетов, раскладка на A4, SVG и DXF.',
+    'Бесплатная программа для лазерной резки фанеры: 190 готовых макетов, раскладка на A4, SVG и DXF.',
     'Работает без интернета. Настройки и избранное хранятся только на этом компьютере.',
     '',
     '© 2026 Раскрой. Свободная программа (лицензия MIT).',

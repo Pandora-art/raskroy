@@ -51,7 +51,7 @@ export function sheetPreviewSvg(sheet, { sheetW = 210, sheetH = 297, margin = 5,
 
 /** Компактная «картинка набора деталей» для карточки каталога. */
 export function compactPreviewSvg(parts, { width = 240, height = 150, pad = 6 } = {}) {
-  const L = layoutParts(parts, { sheetW: 900, sheetH: 900, margin: 2, gap: 2, kerf: 0 });
+  const L = layoutParts(parts, { sheetW: 900, sheetH: 900, margin: 2, gap: 2, kerf: 0, allowRotate: false });
   const items = L.items;
   if (!items.length) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"></svg>`;
   let minX = Infinity;

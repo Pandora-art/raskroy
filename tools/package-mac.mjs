@@ -74,7 +74,7 @@ async function buildArch(arch, { icons }) {
     CFBundleVersion: pkg.version,
     CFBundleIconFile: 'icon.icns',
     NSHumanReadableCopyright: `© ${YEAR} ${APP_NAME}. Бесплатная программа.`,
-    LSApplicationCategoryType: 'public.app-category.lifestyle',
+    LSApplicationCategoryType: 'public.app-category.graphics-design',
     NSHighResolutionCapable: 'true',
   }, ['ElectronAsarIntegrity', 'CFBundleIconName']);
 

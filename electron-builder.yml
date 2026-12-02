@@ -1,0 +1,20 @@
+appId: ru.raskroy.app
+productName: Раскрой
+copyright: © 2026 Раскрой
+electronVersion: 45.5.0
+electronDist: .cache/win-electron-raw
+directories:
+  app: dist/app
+  output: release-win
+asar: false
+files:
+  - "**/*"
+  - "!node_modules/**"
+win:
+  icon: assets/icons/icon.ico
+  target:
+    - target: portable
+      arch: [x64]
+  artifactName: Raskroy-${version}-portable.exe
+portable:
+  artifactName: Raskroy-${version}-portable.exe

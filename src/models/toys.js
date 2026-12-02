@@ -1,6 +1,6 @@
 // Игрушки: динозавр-конструктор на двух ногах.
-import { makePart } from '../core/edges.js';
-import { circlePts, dedupe, roundRectPts } from '../core/geom.js';
+import { makePart, plate } from '../core/edges.js';
+import { circlePts, dedupe } from '../core/geom.js';
 import { subtractPath, slotRect } from '../core/offset.js';
 
 const num = (id, label, min, max, step, value, help) => ({ id, label, type: 'number', min, max, step, default: value, unit: 'мм', help });
@@ -40,9 +40,6 @@ export const dino = {
     const holes = [circlePts(154 * k, 49 * k, 2.6 * k, 24), circlePts(72 * k, 72 * k, 6 * k, 28), circlePts(92 * k, 78 * k, 5 * k, 28), circlePts(110 * k, 70 * k, 6 * k, 28)];
     const legW = 45 * k;
     const legH = 70 * k;
-    const leg = dedupe([
-      [0, 0], [legW, 0], [legW, legH - 12 * k], ...roundRectPts(0, 0, legW, legH, 12 * k, 6).slice(0, 0),
-    ]);
     // нога со скруглённым низом
     const legPts = [];
     legPts.push([0, 0], [legW, 0], [legW, legH - 14 * k]);
@@ -64,4 +61,75 @@ export const dino = {
   },
 };
 
-export default [dino];
+export const plane = {
+  id: 'plane',
+  name: 'Самолётик-конструктор',
+  category: 'toys',
+  level: 2,
+  summary: 'Самолёт из четырёх деталей: крылья и хвост на пазах',
+  tags: ['4 детали', 'без клея', 'детям'],
+  info: {
+    about: 'Плоский фюзеляж на подставке, крылья и хвост проходят сквозь пазы. Собирается и разбирается без клея.',
+    steps: ['Вставьте фюзеляж в паз подставки.', 'Проденьте крылья сквозь паз в фюзеляже.', 'Вставьте хвост в задний паз.'],
+    tips: ['Крылья можно сдвинуть вперёд-назад — центр тяжести меняется.', 'Покрасьте до сборки, чтобы не запачкать пазы.'],
+  },
+  params: [{ id: 'scale', label: 'Размер', type: 'number', min: 80, max: 105, step: 5, default: 100, unit: '%', help: 'Масштаб от базовых 180 × 70 мм.' }],
+  build({ t, fit, p }) {
+    const k = p.scale / 100;
+    const len = 150 * k;
+    const h = 70 * k;
+    const baseW = 160 * k;
+    const baseD = 160 * k;
+    const base = plate(baseW, baseD, [{ cx: baseW / 2, cy: baseD / 2, w: t + fit, h: 150 * k + fit }], { r: 6 });
+    const body = plate(len, h + t + 0.9, [
+      { cx: len / 2, cy: 40 * k, w: 50 * k + fit, h: t + fit },
+      { cx: len - 22 * k, cy: 40 * k, w: t + fit, h: 30 * k + fit },
+    ], { r: 4 });
+    body.holes.push(circlePts(len * 0.35, 20 * k, 7 * k, 24));
+    const wing = plate(170 * k, 50 * k, [], { r: 3 });
+    const tail = plate(70 * k, 30 * k, [], { r: 3 });
+    return {
+      parts: [
+        makePart('base', 'Подставка', base.outline, { holes: base.holes }),
+        makePart('body', 'Фюзеляж', body.outline, { holes: body.holes, note: 'Пазы под крылья и хвост' }),
+        makePart('wing', 'Крылья', wing.outline),
+        makePart('tail', 'Хвост', tail.outline),
+      ],
+    };
+  },
+};
+
+export const tangram = {
+  id: 'tangram',
+  name: 'Танграм',
+  category: 'toys',
+  level: 1,
+  summary: 'Семь классических фигур и рамка для сборки',
+  tags: ['8 деталей', 'без сборки', 'головоломка'],
+  info: {
+    about: 'Классический танграм: семь фигур складываются в квадрат и в сотни других силуэтов. Рамка помогает собирать квадрат.',
+    steps: ['Достаньте фигуры из рамки.', 'Сложите из них квадрат — это самая простая задача.', 'Придумывайте свои силуэты: кошку, дом, корабль.'],
+    tips: ['Для игры в дорогу положите фигуры в тканевый мешочек.', 'Если фигуры туго входят в рамку, уменьшите размер на 2–3 мм.'],
+  },
+  params: [{ id: 'size', label: 'Сторона квадрата', type: 'number', min: 120, max: 170, step: 5, default: 160, unit: 'мм' }],
+  build({ p }) {
+    const size = p.size;
+    const s = size / 4;
+    const P = (pts) => pts.map(([x, y]) => [x * s, y * s]);
+    const frame = plate(size + 30, size + 30, [{ cx: (size + 30) / 2, cy: (size + 30) / 2, w: size + 2, h: size + 2 }], { r: 4 });
+    return {
+      parts: [
+        makePart('large-1', 'Большой треугольник 1', P([[0, 0], [4, 0], [2, 2]])),
+        makePart('large-2', 'Большой треугольник 2', P([[0, 0], [2, 2], [0, 4]])),
+        makePart('medium', 'Средний треугольник', P([[0, 4], [2, 4], [2, 2]])),
+        makePart('small-1', 'Маленький треугольник 1', P([[4, 0], [4, 2], [3, 1]])),
+        makePart('small-2', 'Маленький треугольник 2', P([[2, 2], [3, 3], [2, 4]])),
+        makePart('square', 'Квадрат', P([[2, 2], [3, 1], [4, 2], [3, 3]])),
+        makePart('parallelogram', 'Параллелограмм', P([[4, 2], [4, 4], [2, 4], [3, 3]])),
+        makePart('frame', 'Рамка', frame.outline, { holes: frame.holes }),
+      ],
+    };
+  },
+};
+
+export default [dino, plane, tangram];

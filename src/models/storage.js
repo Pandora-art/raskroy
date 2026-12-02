@@ -2,6 +2,7 @@
 import { plate, makePart } from '../core/edges.js';
 import { circlePts, dedupe, bbox } from '../core/geom.js';
 import { boxKit, lidKit } from './box.js';
+import { slotRect } from '../core/offset.js';
 
 const num = (id, label, min, max, step, value, help) => ({ id, label, type: 'number', min, max, step, default: value, unit: 'мм', help });
 
@@ -119,4 +120,58 @@ export const keyHolder = {
   },
 };
 
-export default [penOrganizer, casket, keyHolder];
+export const piggyBank = {
+  id: 'piggy-bank',
+  name: 'Копилка',
+  category: 'storage',
+  level: 2,
+  summary: 'Коробка с крышкой и щелью для монет',
+  tags: ['10 деталей', 'без клея', 'монеты'],
+  info: {
+    about: 'Копилка собирается на шипах, сверху — крышка с монетной щелью. Крышка снимается, когда пора доставать накопления.',
+    steps: [
+      'Соберите коробку: стенки между собой, затем шипы в пазы дна.',
+      'Соберите бортик крышки и вставьте его в пазы крышки.',
+      'Накройте коробку крышкой и бросайте монеты в щель.',
+    ],
+    tips: ['Щель 40 × 5 мм подходит для монет до 5 рублей.', 'Внутрь можно положить кусочек бархата, чтобы монеты не гремели.'],
+  },
+  params: [
+    num('width', 'Ширина', 110, 160, 5, 140),
+    num('depth', 'Глубина', 80, 130, 5, 100),
+    num('height', 'Высота', 55, 100, 5, 80),
+  ],
+  build({ t, fit, p }) {
+    const box = boxKit({ W: p.width, D: p.depth, H: p.height, t, fit });
+    const lid = lidKit({ W: p.width, D: p.depth, t, fit, rimH: 18 });
+    const lidPlate = lid.parts[0];
+    const b = bbox(lidPlate.outline);
+    lidPlate.holes.push(slotRect({ cx: b.cx, cy: b.cy, w: 40, h: 5 }));
+    return { parts: [...box.parts, ...lid.parts] };
+  },
+};
+
+export const batteryOrganizer = {
+  id: 'battery-organizer',
+  name: 'Органайзер для батареек',
+  category: 'storage',
+  level: 1,
+  summary: 'Коробка с перегородками: AA и AAA по ячейкам',
+  tags: ['8 деталей', 'без клея', 'батарейки'],
+  info: {
+    about: 'Открытая коробка с несколькими перегородками. В каждой ячейке — свой размер батареек.',
+    steps: ['Вставьте перегородки в пазы дна.', 'Соберите стенки и опустите их шипами в дно.', 'Разложите батарейки по ячейкам.'],
+    tips: ['Для батареек AA хватает глубины 60 мм и высоты 50 мм.', 'Подпишите ячейки маркером по фанере.'],
+  },
+  params: [
+    num('width', 'Ширина', 140, 180, 5, 170),
+    num('depth', 'Глубина', 50, 80, 5, 65),
+    num('height', 'Высота', 40, 70, 5, 50),
+    num('dividers', 'Перегородок', 1, 4, 1, 3, 'Количество ячеек — на одну больше.'),
+  ],
+  build({ t, fit, p }) {
+    return boxKit({ W: p.width, D: p.depth, H: p.height, t, fit, dividers: Math.round(p.dividers) });
+  },
+};
+
+export default [penOrganizer, casket, keyHolder, piggyBank, batteryOrganizer];

@@ -128,3 +128,15 @@ export function slotRect({ cx, cy, w, h, angle = 0 }) {
   const co = Math.cos(a);
   return base.map(([x, y]) => [cx + (x - cx) * co - (y - cy) * s, cy + (x - cx) * s + (y - cy) * co]);
 }
+
+/** Объединение двух замкнутых контуров (для петель подвесок). */
+export function unionPath(a, b) {
+  const c = new ClipperLib.Clipper();
+  c.AddPath(toClipper(a), ClipperLib.PolyType.ptSubject, true);
+  c.AddPath(toClipper(b), ClipperLib.PolyType.ptClip, true);
+  const tree = new ClipperLib.Paths();
+  c.Execute(ClipperLib.ClipType.ctUnion, tree, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+  if (!tree.length) return [];
+  tree.sort((x, y) => Math.abs(ClipperLib.Clipper.Area(y)) - Math.abs(ClipperLib.Clipper.Area(x)));
+  return fromClipper(tree[0]);
+}

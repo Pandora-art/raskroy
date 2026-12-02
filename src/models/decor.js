@@ -2,6 +2,7 @@
 import { plate, makePart, wallOutline, fingerPositions, edgePoints } from '../core/edges.js';
 import { circlePts, roundRectPts, dedupe, bbox } from '../core/geom.js';
 import { subtractPath, slotRect } from '../core/offset.js';
+import { boxKit } from './box.js';
 
 const num = (id, label, min, max, step, value, help) => ({ id, label, type: 'number', min, max, step, default: value, unit: 'мм', help });
 
@@ -190,4 +191,158 @@ export const houseLamp = {
   },
 };
 
-export default [photoFrame, treePuzzle, houseLamp];
+function leafPts(cx, cy, w, h, seg = 22) {
+  const pts = [];
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg;
+    pts.push([cx + (w / 2) * Math.sin(Math.PI * t), cy - h / 2 + h * t]);
+  }
+  for (let i = seg; i >= 0; i--) {
+    const t = i / seg;
+    pts.push([cx - (w / 2) * Math.sin(Math.PI * t), cy - h / 2 + h * t]);
+  }
+  return dedupe(pts);
+}
+
+export const planter = {
+  id: 'planter',
+  name: 'Кашпо для горшка',
+  category: 'decor',
+  level: 1,
+  summary: 'Коробка с резными листьями под пластиковый горшок',
+  tags: ['5 деталей', 'без клея', 'растения'],
+  info: {
+    about: 'Декоративное кашпо на шипах: внутрь ставится пластиковый горшок с растением. В дне — дренажные отверстия.',
+    steps: [
+      'Соберите стенки и опустите их шипами в пазы дна.',
+      'Поставьте внутрь пластиковый горшок подходящего размера.',
+      'Если горшка нет, выстелите кашпо пакетом и насыпьте керамзит.',
+    ],
+    tips: ['Фанера не любит постоянную влагу: используйте внутренний пластиковый горшок.', 'Для улицы покройте маслом или лаком.'],
+  },
+  params: [
+    num('width', 'Ширина', 100, 140, 5, 120),
+    num('depth', 'Глубина', 100, 140, 5, 120),
+    num('height', 'Высота', 80, 140, 5, 110),
+  ],
+  build({ t, fit, p }) {
+    const kit = boxKit({ W: p.width, D: p.depth, H: p.height, t, fit, b: 6 });
+    const front = kit.parts.find((x) => x.id === 'front');
+    const side = kit.parts.find((x) => x.id === 'side');
+    const bottom = kit.parts.find((x) => x.id === 'bottom');
+    const fb = bbox(front.outline);
+    const sb = bbox(side.outline);
+    front.holes.push(leafPts(fb.cx, fb.cy, 46, 70));
+    side.holes.push(leafPts(sb.cx, sb.cy, 40, 62));
+    for (let i = 0; i < 4; i++) bottom.holes.push(circlePts(25 + (i % 2) * (p.width - 50), 25 + Math.floor(i / 2) * (p.depth - 50), 4.5, 20));
+    return { parts: kit.parts };
+  },
+};
+
+export const shelfHouse = {
+  id: 'shelf-house',
+  name: 'Полка-домик',
+  category: 'decor',
+  level: 2,
+  summary: 'Две полки в форме домика — для мелочей и специй',
+  tags: ['4 детали', 'без клея', 'полка'],
+  info: {
+    about: 'Боковины в форме домика и две полки на сквозных пазах. Собирается без клея, стоит на столе или на полке.',
+    steps: ['Проденьте полки в пазы одной боковины.', 'Наденьте вторую боковину.', 'Поставьте полку и расставьте мелочи.'],
+    tips: ['Верхняя полка ниже ската крыши — высокие банки туда не встанут.', 'Можно прикрутить к стене через отверстия в боковинах.'],
+  },
+  params: [
+    num('width', 'Ширина полок', 150, 190, 5, 180),
+    num('depth', 'Глубина', 100, 140, 5, 120),
+    num('height', 'Высота', 140, 200, 5, 170),
+  ],
+  build({ t, fit, p }) {
+    const W = p.width;
+    const D = p.depth;
+    const H = p.height;
+    const profile = dedupe([[0, 50], [D / 2, 0], [D, 50], [D, H], [0, H]]);
+    const side = {
+      outline: profile,
+      holes: [
+        slotRect({ cx: D / 2, cy: H - 34, w: D - 24 + fit, h: t + fit }),
+        slotRect({ cx: D / 2, cy: H - 80, w: D - 24 + fit, h: t + fit }),
+      ],
+    };
+    const shelf = plate(W, D - 24, [], { r: 2 });
+    return {
+      parts: [
+        makePart('side', 'Боковина-домик', side.outline, { qty: 2, holes: side.holes, note: 'Два паза под полки' }),
+        makePart('shelf', 'Полка', shelf.outline, { qty: 2 }),
+      ],
+    };
+  },
+};
+
+export const birdhouse = {
+  id: 'birdhouse',
+  name: 'Скворечник',
+  category: 'decor',
+  level: 3,
+  summary: 'Домик для птиц с летком, жёрдочкой и двускатной крышей',
+  tags: ['8 деталей', 'клей для крыши', 'сад'],
+  info: {
+    about: 'Скворечник на шипах: стенки и дно без клея, крыша склеивается из двух панелей. Леток 32 мм, под ним — жёрдочка.',
+    steps: [
+      'Соберите корпус: боковины и переднюю/заднюю стенки, затем шипы в пазы дна.',
+      'Склейте две панели крыши под 90° и положите на корпус.',
+      'Вставьте жёрдочку в паз под летком.',
+      'Повесьте скворечник на высоте 2–4 м, летком на восток или юго-восток.',
+    ],
+    tips: ['Не красьте внутри: птицы не любят запах.', 'Каждый год очищайте домик — крыша снимается.', 'Леток 32 мм подходит для синиц и воробьёв.'],
+  },
+  params: [
+    num('width', 'Ширина', 110, 160, 5, 120),
+    num('depth', 'Глубина', 90, 140, 5, 100),
+    num('eave', 'Высота стен', 110, 160, 5, 120),
+  ],
+  build({ t, fit, p }) {
+    const W = p.width;
+    const D = p.depth;
+    const eaveH = p.eave;
+    const b = 6;
+    const gW = D - 2 * t;
+    const frontTabs = fingerPositions(W, { finger: 12, margin: 14, gap: 10 });
+    const gableTabs = fingerPositions(gW, { finger: 12, margin: 14, gap: 10 });
+    const slots = [];
+    for (const q of frontTabs) {
+      slots.push({ cx: b + (q.a + q.b) / 2, cy: b + t / 2, w: q.b - q.a + fit, h: t + fit });
+      slots.push({ cx: b + (q.a + q.b) / 2, cy: b + D - t / 2, w: q.b - q.a + fit, h: t + fit });
+    }
+    for (const q of gableTabs) {
+      slots.push({ cx: b + t / 2, cy: b + t + (q.a + q.b) / 2, w: t + fit, h: q.b - q.a + fit });
+      slots.push({ cx: b + W - t / 2, cy: b + t + (q.a + q.b) / 2, w: t + fit, h: q.b - q.a + fit });
+    }
+    const base = plate(W + 2 * b, D + 2 * b, slots, { r: 6 });
+
+    const front = wallOutline({ w: W, h: eaveH, t, fit, side: 'notches', finger: 12, margin: 10, bottomTabs: frontTabs });
+    const entrance = circlePts(W / 2, 42, 16, 36);
+    const perchSlot = slotRect({ cx: W / 2, cy: 88, w: 60 + fit, h: t + fit });
+    front.holes = [entrance, perchSlot];
+
+    const back = wallOutline({ w: W, h: eaveH, t, fit, side: 'notches', finger: 12, margin: 10, bottomTabs: frontTabs });
+    back.holes = [circlePts(W / 2, 18, 4, 20)];
+
+    const gable = gableOutline({ width: gW, eaveH, t, fit, bottomTabs: gableTabs });
+    const slope = Math.round(gW / Math.SQRT2 + 12);
+    const roof = plate(W + 16, slope, [], { r: 2 });
+    const perch = plate(60, 16, [], { r: 4 });
+
+    return {
+      parts: [
+        makePart('base', 'Дно', base.outline, { holes: base.holes }),
+        makePart('front', 'Передняя стенка с летком', front, { holes: front.holes }),
+        makePart('back', 'Задняя стенка', back, { holes: back.holes }),
+        makePart('gable', 'Боковая стенка', gable, { qty: 2 }),
+        makePart('roof', 'Крыша', roof.outline, { qty: 2, note: 'Склеить под 90°' }),
+        makePart('perch', 'Жёрдочка', perch.outline),
+      ],
+    };
+  },
+};
+
+export default [photoFrame, treePuzzle, houseLamp, planter, shelfHouse, birdhouse];

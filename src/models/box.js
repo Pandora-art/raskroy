@@ -3,7 +3,8 @@
 // Боковые стенки несут шипы, передняя/задняя — пазы; шипы боковых проходят в пазы передней.
 import { wallOutline, fingerPositions, plate, makePart } from '../core/edges.js';
 
-export function boxKit({ W, D, H, t = 3, fit = 0.12, b = 6, finger = 12, margin = 12, divider = false, r = 5 }) {
+export function boxKit({ W, D, H, t = 3, fit = 0.12, b = 6, finger = 12, margin = 12, divider = false, dividers = 0, r = 5 }) {
+  const nDiv = Math.max(0, Math.round(dividers || (divider ? 1 : 0)));
   const baseW = W + 2 * b;
   const baseD = D + 2 * b;
   const sideW = D - 2 * t;
@@ -19,7 +20,7 @@ export function boxKit({ W, D, H, t = 3, fit = 0.12, b = 6, finger = 12, margin 
     slots.push({ cx: b + t / 2, cy: b + t + (p.a + p.b) / 2, w: t + fit, h: p.b - p.a + fit });
     slots.push({ cx: b + W - t / 2, cy: b + t + (p.a + p.b) / 2, w: t + fit, h: p.b - p.a + fit });
   }
-  if (divider) slots.push({ cx: b + W / 2, cy: b + D / 2, w: t + fit, h: D - 2 * t + fit });
+  for (let i = 0; i < nDiv; i++) slots.push({ cx: b + (W * (i + 1)) / (nDiv + 1), cy: b + D / 2, w: t + fit, h: D - 2 * t - 4 + fit });
 
   const base = plate(baseW, baseD, slots, { r });
 
@@ -51,9 +52,10 @@ export function boxKit({ W, D, H, t = 3, fit = 0.12, b = 6, finger = 12, margin 
     makePart('front', 'Стенка передняя и задняя', front, { qty: 2, note: 'Пазы под шипы боковых стенок' }),
     makePart('side', 'Стенка боковая', side, { qty: 2, note: 'Шипы по бокам и в дно' }),
   ];
-  if (divider) {
-    const div = wallOutline({ w: sideW, h: H - 12 + t + 0.9, t, fit, side: 'none' });
-    parts.push(makePart('divider', 'Перегородка', div, { note: 'Вставляется в паз дна' }));
+  if (nDiv) {
+    const divW = D - 2 * t - 4;
+    const div = wallOutline({ w: divW, h: H - 12 + t + 0.9, t, fit, side: 'none' });
+    parts.push(makePart('divider', nDiv > 1 ? 'Перегородка' : 'Перегородка', div, { qty: nDiv, note: 'Вставляется в паз дна' }));
   }
   return { parts, baseW, baseD };
 }
