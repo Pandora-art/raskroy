@@ -13,24 +13,28 @@ export function pathD(pts) {
 }
 
 /** Чистый файл реза одного листа (мм, 1:1). */
-export function sheetCutSvg(sheet, { kerf = 0, sheetW = 210, sheetH = 297, title = '' } = {}) {
+export function sheetCutSvg(sheet, { kerf = 0, sheetW = 210, sheetH = 297, title = '', engraving = null } = {}) {
   const paths = [];
   for (const item of sheet.items) {
     const cut = partForCut(item, kerf);
     paths.push(pathD(cut.outline));
     for (const h of cut.holes) paths.push(pathD(h));
   }
+  const engrave = engraving && engraving.segments?.length
+    ? `<g id="engrave" fill="none" stroke="#1e88e5" stroke-width="0.22" stroke-linecap="round">${engraving.segments.map(([x1, y1, x2, y2]) => `<line x1="${f(x1 + (engraving.x || 0))}" y1="${f(y1 + (engraving.y || 0))}" x2="${f(x2 + (engraving.x || 0))}" y2="${f(y2 + (engraving.y || 0))}"/>`).join('')}</g>`
+    : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${f(sheetW)}mm" height="${f(sheetH)}mm" viewBox="0 0 ${f(sheetW)} ${f(sheetH)}" version="1.1">
 <title>${escapeXml(title || `Лист ${sheet.index + 1}`)}</title>
-<desc>Раскрой: контуры реза в миллиметрах. Красный слой — рез.</desc>
+<desc>Раскрой: контуры реза в миллиметрах. Красный слой — рез, синий — гравировка.</desc>
 <g id="cut" fill="none" stroke="#ff0000" stroke-width="0.1" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision">
 ${paths.filter(Boolean).map((d) => `<path d="${d}"/>`).join('\n')}
 </g>
+${engrave}
 </svg>`;
 }
 
 /** Предпросмотр листа с подписями (не для резки). */
-export function sheetPreviewSvg(sheet, { sheetW = 210, sheetH = 297, margin = 5, labels = true } = {}) {
+export function sheetPreviewSvg(sheet, { sheetW = 210, sheetH = 297, margin = 5, labels = true, engraving = null } = {}) {
   const els = [];
   els.push(`<rect x="0" y="0" width="${sheetW}" height="${sheetH}" fill="#fffdf8"/>`);
   els.push(`<rect x="${margin}" y="${margin}" width="${sheetW - 2 * margin}" height="${sheetH - 2 * margin}" fill="none" stroke="#d8cbb8" stroke-width="0.25" stroke-dasharray="2 2"/>`);
@@ -45,6 +49,9 @@ export function sheetPreviewSvg(sheet, { sheetW = 210, sheetH = 297, margin = 5,
       els.push(`<text x="${f(cx)}" y="${f(cy - size * 0.4)}" font-family="-apple-system, 'Segoe UI', Arial, sans-serif" font-size="${f(size)}" fill="#4a341f" text-anchor="middle">${name}</text>`);
       els.push(`<text x="${f(cx)}" y="${f(cy + size * 1.1)}" font-family="-apple-system, 'Segoe UI', Arial, sans-serif" font-size="${f(size * 0.8)}" fill="#8a6a48" text-anchor="middle">${f(it.w)} × ${f(it.h)} мм</text>`);
     }
+  }
+  if (engraving && engraving.segments?.length) {
+    els.push(`<g id="engrave" fill="none" stroke="#1e88e5" stroke-width="0.35" opacity="0.9">${engraving.segments.map(([x1, y1, x2, y2]) => `<line x1="${f(x1 + (engraving.x || 0))}" y1="${f(y1 + (engraving.y || 0))}" x2="${f(x2 + (engraving.x || 0))}" y2="${f(y2 + (engraving.y || 0))}"/>`).join('')}</g>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${sheetW} ${sheetH}" preserveAspectRatio="xMidYMid meet">${els.join('\n')}</svg>`;
 }

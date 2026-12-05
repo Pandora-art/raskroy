@@ -45,8 +45,13 @@ export function orientPart(part, { mirrored = false, rot = 0 } = {}) {
   outline = translatePts(outline, -nb.minX, -nb.minY);
   holes = holes.map((h) => translatePts(h, -nb.minX, -nb.minY));
   if (rot === 90) {
-    outline = rotate90(outline);
-    holes = holes.map(rotate90);
+    // Поворачиваем контур и отверстия одной и той же матрицей, не нормализуя каждое отверстие отдельно.
+    const rotated = outline.map(([x, y]) => [-y, x]);
+    const rb = bbox(rotated);
+    const dx = -rb.minX;
+    const dy = -rb.minY;
+    outline = rotated.map(([x, y]) => [x + dx, y + dy]);
+    holes = holes.map((h) => h.map(([x, y]) => [-y + dx, x + dy]));
   }
   nb = bbox(outline);
   return { outline, holes, w: nb.w, h: nb.h };

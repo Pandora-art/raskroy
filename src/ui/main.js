@@ -5,8 +5,26 @@ import { sheetDxf } from '../cut/dxf.js';
 import { modelExport, importExport } from '../cut/export.js';
 import { parseFiles, prepareImport } from '../convert/index.js';
 import { bbox } from '../core/geom.js';
+import { productPreviewSvg } from './iso.js';
+import { Viewer3D } from './view3d.js';
+import { imageToSegments, engravingSvg } from '../engrave.js';
 
 const LS = { config: 'raskroy.config.v1', fav: 'raskroy.favorites.v1' };
+const SHEET_PRESETS = [
+  { id: 'A4', label: 'A4 — 210 × 297', short: 'A4', w: 210, h: 297 },
+  { id: 'A4L', label: 'A4 альбом — 297 × 210', short: 'A4 альбом', w: 297, h: 210 },
+  { id: 'A5', label: 'A5 — 148 × 210', short: 'A5', w: 148, h: 210 },
+  { id: 'A5L', label: 'A5 альбом — 210 × 148', short: 'A5 альбом', w: 210, h: 148 },
+  { id: 'A6', label: 'A6 — 105 × 148', short: 'A6', w: 105, h: 148 },
+  { id: 'A7', label: 'A7 — 74 × 105', short: 'A7', w: 74, h: 105 },
+  { id: 'custom', label: 'Свой размер', short: 'свой', w: null, h: null },
+];
+const SCALE_MODES = [
+  { id: 'none', label: 'Размеры как задано (100 %)', short: '100 %' },
+  { id: 'fit', label: 'Вписать в лист', short: 'вписать' },
+  { id: 'area', label: 'По площади материала', short: 'по площади' },
+  { id: 'percent', label: 'Вручную, %', short: 'вручную' },
+];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const numFmt = (v, d = 1) => Number(v || 0).toLocaleString('ru-RU', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 const trimNum = (v) => String(Math.round(Number(v) * 1000) / 1000).replace('.', ',');
@@ -18,6 +36,29 @@ const plural = (n, one, few, many) => {
   if (b === 1) return one;
   return many;
 };
+
+function inferSheetPreset(c) {
+  const p = SHEET_PRESETS.find((x) => x.w != null && Math.abs(x.w - Number(c.sheetW)) < 0.5 && Math.abs(x.h - Number(c.sheetH)) < 0.5);
+  return p ? p.id : 'custom';
+}
+function sheetPreset(c = config) {
+  return SHEET_PRESETS.find((x) => x.id === c.sheetPreset) || SHEET_PRESETS[0];
+}
+function sheetShort(c = config) {
+  const p = sheetPreset(c);
+  return p.id === 'custom' ? 'свой' : p.short;
+}
+function scaleLabel(c = config) {
+  const m = SCALE_MODES.find((x) => x.id === c.scaleMode) || SCALE_MODES[0];
+  if (c.scaleMode === 'percent') return `${Math.round(c.scalePercent)} %`;
+  return m.short;
+}
+function usableArea(c = config) {
+  return Math.max(1, (Number(c.sheetW) - 2 * (Number(c.margin) || 5)) * (Number(c.sheetH) - 2 * (Number(c.margin) || 5)));
+}
+function sheetAreaRatio(c = config) {
+  return Math.round((usableArea(c) / ((210 - 10) * (297 - 10))) * 100);
+}
 
 function loadJson(key, fallback) {
   try {
@@ -39,6 +80,9 @@ const storedConfig = loadJson(LS.config, {});
 let config = { ...DEFAULT_CONFIG, ...storedConfig };
 config.sheetW = Number(config.sheetW) || 210;
 config.sheetH = Number(config.sheetH) || 297;
+config.sheetPreset = config.sheetPreset || inferSheetPreset(config);
+config.scaleMode = config.scaleMode || 'none';
+config.scalePercent = Number(config.scalePercent) || 100;
 const favorites = new Set(loadJson(LS.fav, []));
 const paramCache = new Map();
 const catalog = new Map();
@@ -52,6 +96,8 @@ const state = {
   sheet: 0,
   zoom: 1,
   filter: { cat: 'all', q: '', sort: 'popular', fav: false },
+  engraving: null,
+  viewer3d: null,
 };
 
 const conv = {
@@ -157,12 +203,13 @@ function renderCatalog() {
 }
 
 function updateSpecs() {
-  const isA4 = Math.abs(config.sheetW - 210) < 0.5 && Math.abs(config.sheetH - 297) < 0.5;
-  document.getElementById('spec-mat').textContent = `Фанера ${trimNum(config.thickness)} мм`;
-  document.getElementById('spec-sheet').textContent = `${trimNum(config.sheetW)} × ${trimNum(config.sheetH)} мм`;
+  const preset = sheetPreset();
+  document.getElementById('spec-mat').textContent = `Материал ${trimNum(config.thickness)} мм`;
+  document.getElementById('spec-sheet').textContent = `${preset.id === 'custom' ? 'свой' : preset.short} · ${trimNum(config.sheetW)} × ${trimNum(config.sheetH)} мм`;
+  document.getElementById('spec-scale').textContent = scaleLabel();
   document.getElementById('spec-kerf').textContent = `${trimNum(config.kerf)} мм`;
   document.getElementById('spec-fit').textContent = `${trimNum(config.fit)} мм`;
-  document.getElementById('machine-text').textContent = `Фанера ${trimNum(config.thickness)} мм · ${isA4 ? 'A4' : 'лист'}`;
+  document.getElementById('machine-text').textContent = `Материал ${trimNum(config.thickness)} мм · ${sheetShort()}`;
 }
 
 /* ───────────────────────── экраны ───────────────────────── */
@@ -198,6 +245,8 @@ function openModel(id, pushHash = true) {
   state.tab = 'layout';
   state.sheet = 0;
   state.zoom = 1;
+  state.engraving = null;
+  if (state.viewer3d) { state.viewer3d.dispose(); state.viewer3d = null; }
   show('model');
   document.title = `${model.name} — Раскрой`;
   if (pushHash && location.hash !== `#model/${id}`) history.pushState(null, '', `#model/${id}`);
@@ -214,7 +263,7 @@ function renderModel() {
   document.getElementById('model-summary').textContent = model.summary;
   document.getElementById('model-badges').innerHTML = [
     `${p.stats.partCount} ${plural(p.stats.partCount, 'деталь', 'детали', 'деталей')}`,
-    `${p.stats.sheets} ${plural(p.stats.sheets, 'лист', 'листа', 'листов')} A4`,
+    `${p.stats.sheets} ${plural(p.stats.sheets, 'лист', 'листа', 'листов')} ${sheetShort()}`,
     `~${p.stats.minutes} мин`,
     `${(p.stats.cutLength / 1000).toFixed(1).replace('.', ',')} м реза`,
   ].map((t) => `<span>${esc(t)}</span>`).join('');
@@ -222,9 +271,10 @@ function renderModel() {
   const favBtn = document.getElementById('model-fav');
   favBtn.textContent = fav ? '★ В избранном' : '☆ В избранное';
   favBtn.classList.toggle('on', fav);
-  document.getElementById('machine-desc').textContent = `Фанера ${trimNum(config.thickness)} мм, лист ${trimNum(config.sheetW)} × ${trimNum(config.sheetH)} мм, компенсация реза ${trimNum(config.kerf)} мм.`;
+  document.getElementById('machine-desc').textContent = `Материал ${trimNum(config.thickness)} мм, лист ${trimNum(config.sheetW)} × ${trimNum(config.sheetH)} мм, масштаб ${Math.round(p.scale * 100)} %, компенсация реза ${trimNum(config.kerf)} мм.`;
   document.getElementById('model-fav').dataset.id = model.id;
   renderParams();
+  renderQuickFormat();
   renderWarnings();
   renderTabs();
   renderStage();
@@ -304,9 +354,13 @@ function renderTabs() {
   document.querySelector('.stage-card').hidden = !isLayout;
   const parts = document.getElementById('tab-parts');
   const assembly = document.getElementById('tab-assembly');
+  const viewer = document.getElementById('tab-3d');
   parts.hidden = state.tab !== 'parts';
   assembly.hidden = state.tab !== 'assembly';
+  viewer.hidden = state.tab !== '3d';
+  if (state.tab !== '3d' && state.viewer3d) { state.viewer3d.dispose(); state.viewer3d = null; }
   if (state.tab === 'parts') renderPartsTab();
+  if (state.tab === '3d') render3D();
   if (state.tab === 'assembly') renderAssemblyTab();
 }
 
@@ -324,16 +378,43 @@ function renderPartsTab() {
   document.getElementById('tab-parts').innerHTML = `<div class="parts-table">${rows.join('')}</div>`;
 }
 
+function render3D() {
+  const container = document.getElementById('viewer3d');
+  if (!container) return;
+  if (state.viewer3d) state.viewer3d.dispose();
+  const preview = state.prepared.model.preview || autoBoxPreview(state.prepared);
+  state.viewer3d = new Viewer3D(container, state.prepared, preview);
+  const mode = document.getElementById('viewer3d-mode');
+  if (mode) mode.textContent = preview || state.prepared.model.category === 'felt' || state.prepared.parts.length <= 1 ? 'Собранное изделие' : '3D-детали';
+  document.getElementById('viewer3d-reset').onclick = () => state.viewer3d?.reset();
+}
+
 function renderAssemblyTab() {
   const model = state.prepared.model;
   const info = model.info || {};
   const steps = (info.steps || []).map((s) => `<div class="step"><span>${esc(s)}</span></div>`).join('');
   const tips = (info.tips || []).map((t) => `<li>${esc(t)}</li>`).join('');
+  const previewData = model.preview || autoBoxPreview(state.prepared);
+  const preview = previewData ? `<div class="assembled-preview"><div class="assembled-label">Так будет выглядеть собранное изделие</div>${productPreviewSvg(previewData)}</div>` : '';
   document.getElementById('tab-assembly').innerHTML = `<div class="assembly">
+    ${preview}
     <p>${esc(info.about || model.summary)}</p>
     ${steps ? `<h3>Порядок сборки</h3><div class="steps">${steps}</div>` : ''}
     ${tips ? `<div class="tips"><b>Советы</b><ul>${tips}</ul></div>` : ''}
   </div>`;
+}
+
+function autoBoxPreview(prepared) {
+  const parts = prepared?.parts || [];
+  const find = (id) => parts.find((p) => p.id === id);
+  const bottom = find('bottom');
+  const front = find('front');
+  const side = find('side');
+  if (!bottom || !front || !side) return null;
+  const bf = bbox(front.outline);
+  const bs = bbox(side.outline);
+  const bb = bbox(bottom.outline);
+  return { kind: 'box', W: bf.w, D: bs.w + 6, H: bf.h, lid: parts.some((p) => p.id.startsWith('lid')), tray: false, label: prepared.model.name };
 }
 
 function renderStage() {
@@ -347,10 +428,57 @@ function renderStage() {
     stage.innerHTML = '';
     return;
   }
-  stage.innerHTML = sheetPreviewSvg(sheet, { sheetW: config.sheetW, sheetH: config.sheetH, margin: config.margin });
+  const engraving = state.engraving && state.engraving.sheet === state.sheet ? state.engraving : null;
+  stage.innerHTML = sheetPreviewSvg(sheet, { sheetW: config.sheetW, sheetH: config.sheetH, margin: config.margin, engraving });
   const maxH = Math.min(window.innerHeight * 0.56, 520);
   const fitW = Math.min(420, Math.max(240, maxH - 44) * (config.sheetW / config.sheetH));
   stage.style.maxWidth = `${Math.round(fitW * state.zoom)}px`;
+}
+
+function renderQuickFormat() {
+  const presetSel = document.getElementById('quick-preset');
+  const scaleSel = document.getElementById('quick-scale');
+  if (!presetSel || !scaleSel) return;
+  presetSel.innerHTML = SHEET_PRESETS.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join('');
+  presetSel.value = config.sheetPreset;
+  scaleSel.innerHTML = SCALE_MODES.map((m) => `<option value="${m.id}">${esc(m.label)}</option>`).join('');
+  scaleSel.value = config.scaleMode;
+  const percent = document.getElementById('quick-percent');
+  percent.value = config.scalePercent;
+  document.getElementById('quick-percent-wrap').hidden = config.scaleMode !== 'percent';
+  const p = state.prepared;
+  const info = document.getElementById('quick-info');
+  if (config.sheetPreset === 'custom') info.textContent = `Свой лист ${trimNum(config.sheetW)} × ${trimNum(config.sheetH)} мм. Изменить — в настройках станка.`;
+  else info.textContent = `Масштаб ${p ? Math.round(p.scale * 100) : 100} % · ${sheetAreaRatio()} % площади A4.`;
+}
+
+function applySheetPreset(id) {
+  config.sheetPreset = id;
+  const preset = sheetPreset();
+  if (preset.w != null) {
+    config.sheetW = preset.w;
+    config.sheetH = preset.h;
+  }
+}
+
+let configTimer = null;
+function refreshAfterConfig() {
+  saveJson(LS.config, config);
+  clearTimeout(configTimer);
+  configTimer = setTimeout(() => {
+    rebuildCatalog();
+    updateSpecs();
+    if (state.modelId) {
+      const entry = catalog.get(state.modelId);
+      if (entry) {
+        state.prepared = entry.prepared;
+        state.params = { ...entry.prepared.params };
+        if (state.sheet >= entry.prepared.layout.sheets.length) state.sheet = 0;
+        renderModel();
+      }
+    }
+    if (state.screen === 'converter') runConvert();
+  }, 140);
 }
 
 function renderStats() {
@@ -427,44 +555,168 @@ async function downloadCurrentSheet(kind) {
   const sheet = p.layout.sheets[state.sheet];
   if (!sheet) return;
   if (kind === 'svg') {
-    const svg = sheetCutSvg(sheet, { kerf: config.kerf, sheetW: config.sheetW, sheetH: config.sheetH, title: `${p.model.name}, лист ${state.sheet + 1}` });
+    const engraving = state.engraving && state.engraving.sheet === state.sheet ? state.engraving : null;
+    const svg = sheetCutSvg(sheet, { kerf: config.kerf, sheetW: config.sheetW, sheetH: config.sheetH, title: `${p.model.name}, лист ${state.sheet + 1}`, engraving });
     await saveFile(sheetFileName('svg'), svg, 'image/svg+xml');
   } else {
-    const dxf = sheetDxf(sheet, { kerf: config.kerf, sheetW: config.sheetW, sheetH: config.sheetH, title: `${p.model.name}, лист ${state.sheet + 1}` });
+    const engraving = state.engraving && state.engraving.sheet === state.sheet ? state.engraving : null;
+    const dxf = sheetDxf(sheet, { kerf: config.kerf, sheetW: config.sheetW, sheetH: config.sheetH, title: `${p.model.name}, лист ${state.sheet + 1}`, engraving });
     await saveFile(sheetFileName('dxf'), dxf, 'application/dxf');
   }
 }
 
 async function downloadZip() {
   const p = state.prepared;
-  const { zip, files } = modelExport({ ...p, config });
+  const { zip, files } = modelExport({ ...p, config, engraving: state.engraving });
   await saveFile(`raskroy-${p.model.id}.zip`, zip, 'application/zip');
+}
+
+function imageFileToGray(file, maxWIDTH = 280) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Не удалось открыть изображение'));
+      img.onload = () => {
+        const sc = Math.min(1, maxWIDTH / img.width);
+        const w = Math.max(1, Math.round(img.width * sc));
+        const h = Math.max(1, Math.round(img.height * sc));
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const gray = new Uint8Array(w * h);
+        for (let i = 0; i < w * h; i++) {
+          const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2], a = data[i * 4 + 3] / 255;
+          gray[i] = Math.round((0.299 * r + 0.587 * g + 0.114 * b) * a + 255 * (1 - a));
+        }
+        resolve({ gray, w, h });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function openEngrave() {
+  if (!state.prepared) return;
+  const body = document.getElementById('modal-body');
+  document.getElementById('modal-title').textContent = 'Гравировка по рисунку';
+  body.innerHTML = `<p>Загрузите рисунок — программа переведёт тёмные участки в горизонтальную штриховку на отдельном слое <b>ENGRAVE</b> (синий) и добавит его на текущий лист.</p>
+    <div class="params">
+      <label class="field"><span>Рисунок (PNG/JPG/SVG)</span><input id="e-file" type="file" accept="image/*"></label>
+      <label class="field"><span>Ширина гравировки, мм</span><input id="e-width" type="number" min="20" max="180" step="1" value="80"></label>
+      <label class="field"><span>Порог яркости</span><input id="e-threshold" type="number" min="0" max="255" step="1" value="128"></label>
+      <label class="field"><span>Инверсия</span><select id="e-invert"><option value="0">Тёмное — гравировка</option><option value="1">Светлое — гравировка</option></select></label>
+    </div>
+    <div id="e-preview" class="engrave-preview"><span>Выберите файл — появится предпросмотр</span></div>
+    <div class="modal-actions">
+      <button type="button" class="ghost-btn" id="e-cancel">Отмена</button>
+      <button type="button" class="ghost-btn" id="e-remove">Убрать гравировку</button>
+      <button type="button" class="primary-btn" id="e-apply">Добавить на лист</button>
+    </div>`;
+  openModal();
+  let grayData = null;
+  let current = null;
+  const preview = document.getElementById('e-preview');
+  const rebuild = () => {
+    if (!grayData) return;
+    const widthMm = Math.max(20, Math.min(180, Number(document.getElementById('e-width').value) || 80));
+    const threshold = Math.max(0, Math.min(255, Number(document.getElementById('e-threshold').value) || 128));
+    const invert = document.getElementById('e-invert').value === '1';
+    current = imageToSegments(grayData.gray, grayData.w, grayData.h, { widthMm, threshold, invert });
+    preview.innerHTML = engravingSvg(current.segments, current.width, current.height);
+  };
+  document.getElementById('e-file').onchange = async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      preview.innerHTML = '<span>Обработка…</span>';
+      grayData = await imageFileToGray(file);
+      rebuild();
+    } catch (err) {
+      preview.innerHTML = `<span>${esc(err.message || err)}</span>`;
+    }
+  };
+  for (const id of ['e-width', 'e-threshold', 'e-invert']) document.getElementById(id).onchange = rebuild;
+  document.getElementById('e-cancel').onclick = closeModal;
+  document.getElementById('e-remove').onclick = () => {
+    state.engraving = null;
+    closeModal();
+    renderStage();
+    toast('Гравировка убрана');
+  };
+  document.getElementById('e-apply').onclick = () => {
+    if (!current || !current.segments.length) {
+      toast('Сначала выберите рисунок');
+      return;
+    }
+    state.engraving = {
+      ...current,
+      x: Math.max(0, (config.sheetW - current.width) / 2),
+      y: Math.max(0, (config.sheetH - current.height) / 2),
+      sheet: state.sheet,
+    };
+    closeModal();
+    renderStage();
+    toast('Гравировка добавлена на лист');
+  };
 }
 
 /* ───────────────────────── настройки станка ───────────────────────── */
 function openSettings() {
   const body = document.getElementById('modal-body');
   document.getElementById('modal-title').textContent = 'Станок и материал';
-  body.innerHTML = `<p>Эти настройки применяются ко всем моделям и конвертеру. Для фанеры 3 мм на A4 значения уже выставлены.</p>
+  body.innerHTML = `<p>Эти настройки применяются ко всем моделям и конвертеру. Для фанеры 3 мм на A4 значения уже выставлены. Для маленьких изделий выберите A5/A6 и пропорциональный масштаб.</p>
     <div class="params">
-      <label class="field"><span>Толщина фанеры, мм</span><input id="s-thickness" type="number" min="2" max="8" step="0.5" value="${config.thickness}"></label>
+      <label class="field"><span>Формат листа</span><select id="s-preset">${SHEET_PRESETS.map((p) => `<option value="${p.id}" ${p.id === config.sheetPreset ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>
+      <label class="field"><span>Масштаб модели</span><select id="s-scale">${SCALE_MODES.map((m) => `<option value="${m.id}" ${m.id === config.scaleMode ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select></label>
+      <label class="field"><span>Масштаб, %</span><input id="s-percent" type="number" min="25" max="150" step="1" value="${config.scalePercent}"></label>
+      <label class="field"><span>Толщина материала, мм</span><input id="s-thickness" type="number" min="0.5" max="8" step="0.5" value="${config.thickness}"></label>
       <label class="field"><span>Ширина реза (kerf), мм</span><input id="s-kerf" type="number" min="0" max="0.6" step="0.05" value="${config.kerf}"><em>Лазер выжигает полосу; компенсация вернёт размер.</em></label>
       <label class="field"><span>Зазор в соединениях, мм</span><input id="s-fit" type="number" min="0" max="0.6" step="0.05" value="${config.fit}"><em>0,1–0,2 мм — плотная посадка.</em></label>
       <label class="field"><span>Скорость резки, мм/мин</span><input id="s-speed" type="number" min="100" max="3000" step="50" value="${config.speed}"><em>Нужна для оценки времени.</em></label>
-      <label class="field"><span>Лист: ширина, мм</span><input id="s-sheetw" type="number" min="100" max="400" step="1" value="${config.sheetW}"></label>
-      <label class="field"><span>Лист: высота, мм</span><input id="s-sheeth" type="number" min="100" max="500" step="1" value="${config.sheetH}"></label>
+      <label class="field"><span>Лист: ширина, мм</span><input id="s-sheetw" type="number" min="50" max="297" step="1" value="${config.sheetW}"></label>
+      <label class="field"><span>Лист: высота, мм</span><input id="s-sheeth" type="number" min="50" max="297" step="1" value="${config.sheetH}"></label>
       <label class="field"><span>Поля листа, мм</span><input id="s-margin" type="number" min="0" max="20" step="1" value="${config.margin}"></label>
       <label class="field"><span>Зазор между деталями, мм</span><input id="s-gap" type="number" min="1" max="20" step="1" value="${config.gap}"></label>
     </div>
     <div class="preset-row"><button type="button" data-preset="a4">Лист A4 — 210 × 297</button><button type="button" data-preset="default">Значения для 3 мм</button></div>
     <div class="modal-actions"><button type="button" class="ghost-btn" id="s-cancel">Отмена</button><button type="button" class="primary-btn" id="s-save">Применить</button></div>`;
   openModal();
+  const presetSel = document.getElementById('s-preset');
+  const scaleSel = document.getElementById('s-scale');
+  const percentInput = document.getElementById('s-percent');
+  const syncPreset = () => {
+    const p = SHEET_PRESETS.find((x) => x.id === presetSel.value);
+    if (p && p.w != null) {
+      document.getElementById('s-sheetw').value = p.w;
+      document.getElementById('s-sheeth').value = p.h;
+    }
+    percentInput.disabled = scaleSel.value !== 'percent';
+  };
+  presetSel.onchange = syncPreset;
+  scaleSel.onchange = () => {
+    percentInput.disabled = scaleSel.value !== 'percent';
+    if (scaleSel.value !== 'percent' && !percentInput.value) percentInput.value = 100;
+  };
+  for (const id of ['s-sheetw', 's-sheeth']) document.getElementById(id).oninput = () => { presetSel.value = 'custom'; };
+  syncPreset();
   body.querySelector('[data-preset="a4"]').onclick = () => {
+    presetSel.value = 'A4';
+    syncPreset();
     document.getElementById('s-sheetw').value = 210;
     document.getElementById('s-sheeth').value = 297;
     document.getElementById('s-margin').value = 5;
   };
   body.querySelector('[data-preset="default"]').onclick = () => {
+    presetSel.value = 'A4';
+    scaleSel.value = 'none';
+    percentInput.value = 100;
+    percentInput.disabled = true;
     document.getElementById('s-thickness').value = 3;
     document.getElementById('s-kerf').value = 0.15;
     document.getElementById('s-fit').value = 0.15;
@@ -481,13 +733,20 @@ function openSettings() {
       if (!Number.isFinite(v)) v = fallback;
       return Math.max(min, Math.min(max, v));
     };
+    const presetId = presetSel.value;
+    const preset = SHEET_PRESETS.find((x) => x.id === presetId);
+    const sheetW = preset && preset.w != null ? preset.w : val('s-sheetw', 50, 297, 210);
+    const sheetH = preset && preset.h != null ? preset.h : val('s-sheeth', 50, 297, 297);
     config = {
-      thickness: val('s-thickness', 2, 8, 3),
+      thickness: val('s-thickness', 0.5, 8, 3),
       kerf: val('s-kerf', 0, 0.6, 0.15),
       fit: val('s-fit', 0, 0.6, 0.15),
       speed: val('s-speed', 100, 3000, 500),
-      sheetW: val('s-sheetw', 100, 400, 210),
-      sheetH: val('s-sheeth', 100, 500, 297),
+      sheetPreset: presetId,
+      sheetW,
+      sheetH,
+      scaleMode: scaleSel.value,
+      scalePercent: val('s-percent', 25, 150, 100),
       margin: val('s-margin', 0, 20, 5),
       gap: val('s-gap', 1, 20, 4),
     };
@@ -496,15 +755,13 @@ function openSettings() {
     rebuildCatalog();
     updateSpecs();
     if (state.modelId) {
-      const prepared = prepareModel(state.modelId, { ...config, params: state.params });
-      state.prepared = prepared;
       const entry = catalog.get(state.modelId);
       if (entry) {
-        entry.prepared = prepared;
-        entry.thumb = compactPreviewSvg(prepared.parts);
+        state.prepared = entry.prepared;
+        state.params = { ...entry.prepared.params };
+        if (state.sheet >= entry.prepared.layout.sheets.length) state.sheet = 0;
+        renderModel();
       }
-      if (state.sheet >= prepared.layout.sheets.length) state.sheet = 0;
-      renderModel();
     } else if (state.screen === 'converter') {
       runConvert();
     }
@@ -514,11 +771,11 @@ function openSettings() {
 
 function openAbout() {
   document.getElementById('modal-title').textContent = 'О программе «Раскрой»';
-  document.getElementById('modal-body').innerHTML = `<p><b>Раскрой</b> — бесплатная офлайн-программа для лазерной резки фанеры. Внутри 190 готовых макетов: детали уже разложены на листы A4, шипы и пазы рассчитаны под фанеру 3 мм, рез компенсирован.</p>
+  document.getElementById('modal-body').innerHTML = `<p><b>Раскрой</b> — бесплатная офлайн-программа для лазерной резки фанеры. Внутри 73 готовых макета: детали уже разложены на A4 и меньшие листы, шипы и пазы рассчитаны под фанеру 3 мм, рез компенсирован.</p>
     <h3>Что умеет</h3>
     <ul class="about-list">
-      <li>190 моделей с параметрами и сортировкой: для стола, кухни, хранения, декора, игрушек, праздника, канцелярии и сада.</li>
-      <li>Автоматическая раскладка на A4 и экспорт SVG/DXF в миллиметрах, 1:1.</li>
+      <li>73 объёмные модели: для стола, кухни, хранения, декора, игрушек и сада. Круглый маяк, дерби-машина, мельница, колесо обозрения, шестерённые часы и секретная шкатулка.</li>
+      <li>Форматы A4/A5/A6/A7 и меньше, пропорциональный масштаб под площадь материала, экспорт SVG/DXF в миллиметрах.</li>
       <li>Конвертер чужих SVG и DXF: находит детали и отверстия, проверяет размер, масштабирует и раскладывает.</li>
       <li>Компенсация ширины реза и зазор для шиповых соединений.</li>
     </ul>
@@ -740,6 +997,21 @@ function wire() {
   });
   document.getElementById('params').addEventListener('change', (e) => {
     if (e.target.matches('select[data-param]')) scheduleParamUpdate();
+  });
+  document.getElementById('open-engrave').addEventListener('click', openEngrave);
+  document.getElementById('quick-preset').addEventListener('change', (e) => {
+    applySheetPreset(e.target.value);
+    refreshAfterConfig();
+  });
+  document.getElementById('quick-scale').addEventListener('change', (e) => {
+    config.scaleMode = e.target.value;
+    if (config.scaleMode === 'percent' && !config.scalePercent) config.scalePercent = 100;
+    refreshAfterConfig();
+  });
+  document.getElementById('quick-percent').addEventListener('change', (e) => {
+    config.scaleMode = 'percent';
+    config.scalePercent = Math.max(25, Math.min(150, Number(e.target.value) || 100));
+    refreshAfterConfig();
   });
   document.querySelector('.stage-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]');

@@ -4,6 +4,7 @@ import { sheetDxf } from './dxf.js';
 import { makeZip } from './zip.js';
 import { bbox } from '../core/geom.js';
 import { defaultParams } from '../models/index.js';
+import { engravingSvg, engravingDxf } from '../engrave.js';
 
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'model';
 
@@ -77,9 +78,14 @@ export function modelExport(prepared) {
   const base = `raskroy-${slug(model.id)}`;
   const files = [];
   layout.sheets.forEach((sheet, i) => {
-    files.push({ name: `${base}-list-${i + 1}.svg`, text: sheetCutSvg(sheet, { kerf: config.kerf, sheetW: config.sheetW, sheetH: config.sheetH, title: `${model.name}, лист ${i + 1}` }) });
-    files.push({ name: `${base}-list-${i + 1}.dxf`, text: sheetDxf(sheet, { kerf: config.kerf, sheetW: config.sheetW, sheetH: config.sheetH, title: `${model.name}, лист ${i + 1}` }) });
+    const engraving = prepared.engraving && prepared.engraving.sheet === i ? prepared.engraving : null;
+    files.push({ name: `${base}-list-${i + 1}.svg`, text: sheetCutSvg(sheet, { kerf: config.kerf, sheetW: config.sheetW, sheetH: config.sheetH, title: `${model.name}, лист ${i + 1}`, engraving }) });
+    files.push({ name: `${base}-list-${i + 1}.dxf`, text: sheetDxf(sheet, { kerf: config.kerf, sheetW: config.sheetW, sheetH: config.sheetH, title: `${model.name}, лист ${i + 1}`, engraving }) });
   });
+  if (prepared.engraving) {
+    files.push({ name: `${base}-engraving.svg`, text: engravingSvg(prepared.engraving.segments, prepared.engraving.width, prepared.engraving.height) });
+    files.push({ name: `${base}-engraving.dxf`, text: engravingDxf(prepared.engraving.segments, config.sheetH) });
+  }
   files.push({ name: 'README.txt', text: buildReadme(prepared) });
   files.push({ name: `${base}-preview.svg`, text: previewAll(prepared) });
   const zip = makeZip(files);

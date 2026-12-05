@@ -6,12 +6,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { MODELS, getModel } from '../src/models/index.js';
 import { validateModel, prepareModel } from '../src/registry.js';
+import { DEFAULT_CONFIG } from '../src/models/index.js';
 import { partForCut } from '../src/core/offset.js';
 import { bbox, area, selfIntersections } from '../src/core/geom.js';
 import { sheetCutSvg } from '../src/cut/svg.js';
 import { sheetDxf } from '../src/cut/dxf.js';
 import { modelExport, importExport } from '../src/cut/export.js';
 import { makeZip } from '../src/cut/zip.js';
+import { imageToSegments } from '../src/engrave.js';
 import { parseSvg } from '../src/convert/svg.js';
 import { parseDxf } from '../src/convert/dxf.js';
 import { contoursToParts, prepareImport } from '../src/convert/prepare.js';
@@ -173,6 +175,40 @@ for (const model of MODELS) {
 {
   const z = makeZip([{ name: 'a.txt', text: 'привет' }, { name: 'b.bin', bytes: new Uint8Array([1, 2, 3]) }]);
   check('zip: сигнатура', z[0] === 0x50 && z[1] === 0x4b);
+}
+
+// ── 6. Форматы и пропорциональный масштаб ──
+for (const [sheetW, sheetH, id] of [[148, 210, 'phone-stand'], [105, 148, 'phone-stand'], [148, 210, 'phone-stand'], [105, 148, 'phone-stand'], [74, 105, 'phone-stand']]) {
+  const x = prepareModel(id, { ...DEFAULT_CONFIG, sheetW, sheetH, scaleMode: 'area' });
+  const expected = Math.sqrt(((sheetW - 10) * (sheetH - 10)) / (200 * 287));
+  if (Math.abs(x.scale - expected) > 0.01) bad(`scale ${id} ${sheetW}x${sheetH}`, `${x.scale} != ${expected}`);
+  else ok(`scale ${id} ${sheetW}x${sheetH}`);
+  if (!x.parts.length || !x.layout.sheets.length) bad(`scaled parts ${id}`, 'пустая раскладка');
+  else ok(`scaled parts ${id}`);
+}
+const a5fit = prepareModel('phone-stand', { ...DEFAULT_CONFIG, sheetW: 148, sheetH: 210, scaleMode: 'fit' });
+if (!(a5fit.scale > 0.5 && a5fit.scale <= 1)) bad('fit scale', a5fit.scale);
+else ok('fit scale');
+
+// ── 7. Гравировка и предпросмотр ──
+{
+  const g = new Uint8Array(64);
+  g.fill(255);
+  for (let y = 2; y < 6; y++) for (let x = 3; x < 5; x++) g[y * 8 + x] = 0;
+  const e = imageToSegments(g, 8, 8, { widthMm: 40 });
+  if (e.segments.length !== 4) bad('engrave segments', e.segments.length); else ok('engrave segments');
+  const tea = prepareModel('tea-uyut');
+  const eng = { ...e, x: 10, y: 10, sheet: 0 };
+  const svg = sheetCutSvg(tea.layout.sheets[0], { kerf: 0.15, sheetW: 210, sheetH: 297, engraving: eng });
+  if (!svg.includes('id="engrave"')) bad('engrave svg', 'нет слоя'); else ok('engrave svg');
+  const dxf = sheetDxf(tea.layout.sheets[0], { kerf: 0.15, sheetW: 210, sheetH: 297, engraving: eng });
+  if (!dxf.includes('ENGRAVE')) bad('engrave dxf', 'нет слоя'); else ok('engrave dxf');
+  const ex = modelExport({ ...tea, engraving: eng });
+  if (!ex.files.some((f) => f.name.endsWith('-engraving.svg'))) bad('engrave zip', 'нет файла'); else ok('engrave zip');
+}
+for (const id of ['tea-uyut', 'card-recipes', 'jewel-classic', 'feed-cottage', 'cal-classic', 'dollhouse-3']) {
+  const m = getModel(id);
+  if (!m.preview) bad(`preview ${id}`, 'нет preview'); else ok(`preview ${id}`);
 }
 
 console.log(`\n\nГотово: ${pass} проверок, ошибок ${fail}.`);

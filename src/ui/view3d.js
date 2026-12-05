@@ -1,0 +1,394 @@
+// Интерактивный 3D-просмотр собранного изделия или 3D-деталей.
+import * as THREE from 'three';
+
+const PALETTE = [0xe7cfaa, 0xf2dfc0, 0xd4b183, 0xc38d5c, 0xa96b43, 0xf7ead3, 0xbf8a5b, 0xe4bc8e];
+const INK = 0x7d4528;
+
+function shapeFromPart(part, depth) {
+  const shape = new THREE.Shape();
+  const pts = part.outline;
+  if (!pts || pts.length < 3) return null;
+  shape.moveTo(pts[0][0], -pts[0][1]);
+  for (let i = 1; i < pts.length; i++) shape.lineTo(pts[i][0], -pts[i][1]);
+  shape.closePath();
+  for (const hole of part.holes || []) {
+    if (hole.length < 3) continue;
+    const path = new THREE.Path();
+    path.moveTo(hole[0][0], -hole[0][1]);
+    for (let i = 1; i < hole.length; i++) path.lineTo(hole[i][0], -hole[i][1]);
+    path.closePath();
+    shape.holes.push(path);
+  }
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 8 });
+}
+
+function addMesh(group, geo, color, edges = true) {
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.02, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  group.add(mesh);
+  if (edges) {
+    const line = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.35 }));
+    mesh.add(line);
+  }
+  return mesh;
+}
+
+function panel(group, w, h, d, color, x, y, z, rx = 0, ry = 0, rz = 0) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(rx, ry, rz);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  group.add(mesh);
+  const line = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.25 }));
+  mesh.add(line);
+  return mesh;
+}
+
+function flatScene(prepared) {
+  const group = new THREE.Group();
+  const parts = prepared.parts;
+  const base = parts[0];
+  const baseBox = bboxOf(base);
+  let z = 0;
+  parts.forEach((part, i) => {
+    const geo = shapeFromPart(part, prepared.config.thickness || 3);
+    if (!geo) return;
+    const b = bboxOf(part);
+    const mesh = addMesh(group, geo, PALETTE[i % PALETTE.length], true);
+    mesh.position.set(b.cx - baseBox.cx, -(b.cy - baseBox.cy), z);
+    z += (prepared.config.thickness || 3) + 0.12;
+  });
+  return { group, mode: 'assembled' };
+}
+
+function partsScene(prepared) {
+  const group = new THREE.Group();
+  const parts = prepared.parts;
+  const gap = 8;
+  const cols = Math.ceil(Math.sqrt(parts.length));
+  const items = parts.map((p) => ({ p, b: bboxOf(p) }));
+  const maxW = Math.max(...items.map((i) => i.b.w), 1);
+  const maxH = Math.max(...items.map((i) => i.b.h), 1);
+  let idx = 0;
+  for (let r = 0; r < Math.ceil(items.length / cols); r++) {
+    for (let c = 0; c < cols && idx < items.length; c++, idx++) {
+      const { p, b } = items[idx];
+      const geo = shapeFromPart(p, prepared.config.thickness || 3);
+      if (!geo) continue;
+      const mesh = addMesh(group, geo, PALETTE[idx % PALETTE.length], false);
+      mesh.position.set(c * (maxW + gap) - (cols - 1) * (maxW + gap) / 2 + (maxW - b.w) / 2, 0, r * (maxH + gap) + (maxH - b.h) / 2);
+    }
+  }
+  return { group, mode: 'parts' };
+}
+
+function boxScene(preview) {
+  const group = new THREE.Group();
+  const W = preview.W, D = preview.D, H = preview.H, t = 3;
+  const lid = preview.lid !== false;
+  panel(group, W, t, D, 0xe4c79e, 0, 0, 0); // дно
+  panel(group, W, H, t, 0xe9d3ae, 0, H / 2, -D / 2);
+  panel(group, W, H, t, 0xe9d3ae, 0, H / 2, D / 2);
+  panel(group, t, H, D, 0xdfc39a, -W / 2, H / 2, 0);
+  panel(group, t, H, D, 0xdfc39a, W / 2, H / 2, 0);
+  if (lid) panel(group, W + 10, t, D + 10, 0xd2a97b, 0, H + t * 1.4, 0);
+  if (preview.tray) panel(group, W * 0.65, t * 1.6, D * 0.55, 0xc98e5e, 0, H * 0.45, 0);
+  return { group, mode: 'assembled' };
+}
+
+function houseScene(preview) {
+  const group = new THREE.Group();
+  const W = preview.W, D = preview.D, H = preview.H, roofH = preview.roofH || 45, t = 3;
+  panel(group, W, t, D, 0xe4c79e, 0, 0, 0);
+  panel(group, W, H, t, 0xead5b2, 0, H / 2, -D / 2);
+  panel(group, W, H, t, 0xead5b2, 0, H / 2, D / 2);
+  panel(group, t, H, D, 0xdfc39a, -W / 2, H / 2, 0);
+  panel(group, t, H, D, 0xdfc39a, W / 2, H / 2, 0);
+  // фронтоны
+  const tri = new THREE.Shape();
+  tri.moveTo(-W / 2, 0); tri.lineTo(W / 2, 0); tri.lineTo(0, roofH); tri.closePath();
+  const triGeo = new THREE.ExtrudeGeometry(tri, { depth: t, bevelEnabled: false });
+  for (const z of [-D / 2, D / 2]) {
+    const m = addMesh(group, triGeo.clone(), 0xead5b2, true);
+    m.position.set(0, H, z);
+  }
+  // скаты
+  const e = 8;
+  const slope = Math.hypot(W / 2 + e, roofH) + 2;
+  const angle = Math.atan2(roofH, W / 2 + e);
+  panel(group, slope, t * 1.2, D + 2 * e, 0xc48150, -W / 4 - e / 2, H + roofH / 2, 0, 0, 0, angle);
+  panel(group, slope, t * 1.2, D + 2 * e, 0xd49a67, W / 4 + e / 2, H + roofH / 2, 0, 0, 0, -angle);
+  // дверь и окна
+  panel(group, Math.min(34, W * 0.28), Math.min(42, H * 0.38), t * 1.4, 0x8d552f, 0, H * 0.2, D / 2 + t * 0.8);
+  for (const x of [-W * 0.27, W * 0.27]) panel(group, Math.min(20, W * 0.16), Math.min(22, H * 0.2), t * 1.4, 0xf5e0a8, x, H * 0.35, D / 2 + t * 0.8);
+  return { group, mode: 'assembled' };
+}
+
+function calendarScene(preview) {
+  const group = new THREE.Group();
+  const W = preview.W || 190, H = preview.H || 150, cube = preview.cube || 50, t = 3;
+  panel(group, W, 12, 70, 0xdfc39a, 0, 6, 0);
+  panel(group, t, H, 60, 0xd2a97b, -W / 2 + 24, H / 2, 0);
+  panel(group, t, H, 60, 0xd2a97b, W / 2 - 24, H / 2, 0);
+  panel(group, W, t, 20, 0xd2a97b, 0, H, 0);
+  for (const x of [-cube / 2 - 6, cube / 2 + 6]) {
+    panel(group, cube, cube, cube, 0xe7c48e, x, 40 + cube / 2, 0);
+  }
+  return { group, mode: 'assembled' };
+}
+
+function dollhouseScene(preview) {
+  const group = new THREE.Group();
+  const W = preview.W || 180, D = preview.D || 120, H = preview.H || 300, roofH = preview.roofH || 50, t = 3;
+  const floorH = H / 3;
+  for (let i = 0; i < 3; i++) {
+    const y = i * floorH;
+    panel(group, W, t, D, 0xe4c79e, 0, y, 0);
+    panel(group, W, floorH, t, 0xead5b2, 0, y + floorH / 2, -D / 2);
+    panel(group, t, floorH, D, 0xdfc39a, -W / 2, y + floorH / 2, 0);
+    panel(group, t, floorH, D, 0xdfc39a, W / 2, y + floorH / 2, 0);
+    // мебель
+    panel(group, 34, 12, 24, 0xb97a4f, -40, y + 7, 20);
+    panel(group, 26, 10, 18, 0xc99a6c, 20, y + 6, 15);
+    panel(group, 18, 20, 18, 0xb97a4f, 60, y + 10, 25);
+    if (i === 0) panel(group, 22, 34, 2, 0x8d552f, 0, y + 17, D / 2 - 2);
+  }
+  const e = 8;
+  const tri = new THREE.Shape(); tri.moveTo(-W / 2, 0); tri.lineTo(W / 2, 0); tri.lineTo(0, roofH); tri.closePath();
+  const triGeo = new THREE.ExtrudeGeometry(tri, { depth: t, bevelEnabled: false });
+  for (const z of [-D / 2, D / 2]) { const m = addMesh(group, triGeo.clone(), 0xead5b2, true); m.position.set(0, H, z); }
+  const angle = Math.atan2(roofH, W / 2 + e);
+  const slope = Math.hypot(W / 2 + e, roofH) + 2;
+  panel(group, slope, t * 1.2, D + 2 * e, 0xc48150, -W / 4 - e / 2, H + roofH / 2, 0, 0, 0, angle);
+  panel(group, slope, t * 1.2, D + 2 * e, 0xd49a67, W / 4 + e / 2, H + roofH / 2, 0, 0, 0, -angle);
+  return { group, mode: 'assembled' };
+}
+
+function cylinder(group, rTop, rBot, h, color, x, y, z, seg = 16) {
+  const geo = new THREE.CylinderGeometry(rTop, rBot, h, seg);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+  mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh;
+}
+function lighthouseScene(p) {
+  const group = new THREE.Group();
+  const W = p.W || 130, H = p.H || 230, R = W / 2;
+  cylinder(group, R, R, 8, 0xdfc39a, 0, 4, 0, 24);
+  cylinder(group, R * 0.92, R, H, 0xe9d3ae, 0, H / 2, 0, 24);
+  cylinder(group, R + 8, R + 8, 6, 0xd2a97b, 0, H + 4, 0, 24);
+  cylinder(group, R * 0.62, R * 0.72, 46, 0xf2dcb0, 0, H + 30, 0, 16);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(R * 0.78, 48, 16), new THREE.MeshStandardMaterial({ color: 0xb96f43, roughness: 0.8 }));
+  roof.position.set(0, H + 78, 0); group.add(roof);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const win = new THREE.Mesh(new THREE.BoxGeometry(10, 14, 2), new THREE.MeshStandardMaterial({ color: 0xf7e2a6 }));
+    win.position.set(Math.cos(a) * R * 0.97, H + 30, Math.sin(a) * R * 0.97); win.rotation.y = -a; group.add(win);
+  }
+  for (const [y, size] of [[H * 0.35, 14], [H * 0.55, 10], [H * 0.72, 8]]) {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(size, size, 2), new THREE.MeshStandardMaterial({ color: 0x6b4226 }));
+    win.position.set(0, y, -R * 0.98); group.add(win);
+  }
+  return { group, mode: 'assembled' };
+}
+function carScene(p) {
+  const group = new THREE.Group();
+  const W = p.W || 170, D = p.D || 70, H = p.H || 60;
+  panel(group, W, 8, D, 0xd9b27e, 0, 8, 0);
+  panel(group, 70, 26, D + 6, 0xc48150, -W * 0.2, 25, 0);
+  panel(group, 34, 22, D + 4, 0xe0b784, W * 0.28, 24, 0);
+  for (const x of [-W * 0.32, W * 0.32]) for (const z of [-D / 2 - 4, D / 2 + 4]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 8, 24), new THREE.MeshStandardMaterial({ color: 0x6a4328, roughness: 0.9 }));
+    wheel.rotation.z = Math.PI / 2; wheel.position.set(x, 20, z); wheel.castShadow = true; group.add(wheel);
+  }
+  const driver = new THREE.Mesh(new THREE.CylinderGeometry(12, 14, 24, 16), new THREE.MeshStandardMaterial({ color: 0x4e7c8a }));
+  driver.position.set(W * 0.05, 40, 0); group.add(driver);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe9c9a5 }));
+  head.position.set(W * 0.05, 58, 0); group.add(head);
+  return { group, mode: 'assembled' };
+}
+function windmillScene(p) {
+  const group = new THREE.Group();
+  const W = p.W || 110, H = p.H || 170;
+  panel(group, W, H, W, 0xe4c79e, 0, H / 2, 0);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(W * 0.72, 44, 4), new THREE.MeshStandardMaterial({ color: 0xb96f43 }));
+  roof.rotation.y = Math.PI / 4; roof.position.set(0, H + 22, 0); group.add(roof);
+  for (let i = 0; i < 4; i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(10, 90, 2), new THREE.MeshStandardMaterial({ color: 0xd9a36f }));
+    b.position.set(Math.cos(i * Math.PI / 2) * 30, H * 0.7 + Math.sin(i * Math.PI / 2) * 30, -W / 2 - 8);
+    b.rotation.z = i * Math.PI / 2; group.add(b);
+  }
+  return { group, mode: 'assembled' };
+}
+function ferrisScene(p) {
+  const group = new THREE.Group();
+  const W = p.W || 190, R = W / 2 - 12, H = p.H || 210;
+  for (const z of [-15, 15]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 5, 10, 48), new THREE.MeshStandardMaterial({ color: 0xc48150 }));
+    ring.position.set(0, H * 0.7, z); group.add(ring);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(R, 4, 4), new THREE.MeshStandardMaterial({ color: 0xd9a36f }));
+    sp.position.set(Math.cos(a) * R / 2, H * 0.7 + Math.sin(a) * R / 2, 0); sp.rotation.z = a; group.add(sp);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(26, 22, 22), new THREE.MeshStandardMaterial({ color: 0xe7c48e }));
+    cab.position.set(Math.cos(a) * R, H * 0.7 + Math.sin(a) * R, 0); group.add(cab);
+  }
+  panel(group, W, 12, 70, 0xdfc39a, 0, 6, 0);
+  panel(group, 12, H * 0.7, 40, 0xd2a97b, -R * 0.55, H * 0.35, 0);
+  panel(group, 12, H * 0.7, 40, 0xd2a97b, R * 0.55, H * 0.35, 0);
+  return { group, mode: 'assembled' };
+}
+function gearsScene(p) {
+  const group = new THREE.Group();
+  panel(group, 120, 10, 50, 0xdfc39a, 0, 5, 0);
+  panel(group, 30, 100, 12, 0xd2a97b, 0, 55, 0);
+  const gear = (r, teeth, color, x, y) => {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 6, 24), new THREE.MeshStandardMaterial({ color }));
+    body.rotation.x = Math.PI / 2; body.position.set(x, y, 0); group.add(body);
+    for (let i = 0; i < teeth; i++) {
+      const a = (i / teeth) * Math.PI * 2;
+      const t = new THREE.Mesh(new THREE.BoxGeometry(7, 7, 6), new THREE.MeshStandardMaterial({ color }));
+      t.position.set(x + Math.cos(a) * r, y + Math.sin(a) * r, 0); t.rotation.z = a; group.add(t);
+    }
+  };
+  gear(48, 16, 0xc48150, -28, 80);
+  gear(34, 12, 0xd9a36f, 28, 58);
+  gear(24, 9, 0xe7c48e, 32, 112);
+  panel(group, 6, 80, 2, 0x6b4226, -10, 88, 8);
+  panel(group, 6, 58, 2, 0x6b4226, 10, 100, 8);
+  return { group, mode: 'assembled' };
+}
+function bboxOf(part) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of part.outline) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); }
+  return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
+}
+
+export class Viewer3D {
+  constructor(container, prepared, preview) {
+    this.container = container;
+    this.prepared = prepared;
+    this.preview = preview;
+    this.disposed = false;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0xf8f0e2);
+    this.camera = new THREE.PerspectiveCamera(32, 1, 1, 4000);
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.innerHTML = '';
+    container.appendChild(this.renderer.domElement);
+    this.pivot = new THREE.Group();
+    this.scene.add(this.pivot);
+    const built = this.build();
+    this.mode = built.mode;
+    this.pivot.add(built.group);
+    this.centerAndFit(built.group);
+    this.lights();
+    this.bindControls();
+    this.resize();
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(container);
+    this.tick = this.tick.bind(this);
+    this.raf = requestAnimationFrame(this.tick);
+    this.reset();
+  }
+
+  build() {
+    const p = this.preview;
+    if (p) {
+      if (p.kind === 'house') return houseScene(p);
+      if (p.kind === 'calendar') return calendarScene(p);
+      if (p.kind === 'dollhouse') return dollhouseScene(p);
+      if (p.kind === 'lighthouse') return lighthouseScene(p);
+      if (p.kind === 'car') return carScene(p);
+      if (p.kind === 'windmill') return windmillScene(p);
+      if (p.kind === 'ferris') return ferrisScene(p);
+      if (p.kind === 'gears') return gearsScene(p);
+      return boxScene(p);
+    }
+    const model = this.prepared.model;
+    if (model.category === 'felt' || this.prepared.parts.length <= 1) return flatScene(this.prepared);
+    return partsScene(this.prepared);
+  }
+
+  centerAndFit(group) {
+    const box = new THREE.Box3().setFromObject(group);
+    const center = box.getCenter(new THREE.Vector3());
+    group.position.sub(center);
+    const size = box.getSize(new THREE.Vector3());
+    this.radius = Math.max(size.x, size.y, size.z, 20);
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(this.radius * 0.85, this.radius * 0.9, 2, 64), new THREE.MeshStandardMaterial({ color: 0xead8bd, roughness: 1 }));
+    floor.position.y = -size.y / 2 - 2;
+    floor.receiveShadow = true;
+    this.pivot.add(floor);
+    const fit = this.radius * 1.55;
+    this.home = new THREE.Vector3(fit * 0.95, fit * 0.62, fit * 1.25);
+    this.camera.position.copy(this.home);
+    this.camera.lookAt(0, 0, 0);
+  }
+
+  lights() {
+    this.scene.add(new THREE.AmbientLight(0xfff4e0, 1.1));
+    const key = new THREE.DirectionalLight(0xffffff, 2.1);
+    key.position.set(1, 2, 1.4);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    this.scene.add(key);
+    const fill = new THREE.DirectionalLight(0xffd9b0, 0.6);
+    fill.position.set(-1, 0.5, -1);
+    this.scene.add(fill);
+  }
+
+  bindControls() {
+    let down = false, lx = 0, ly = 0;
+    const el = this.renderer.domElement;
+    el.style.touchAction = 'none';
+    el.addEventListener('pointerdown', (e) => { down = true; lx = e.clientX; ly = e.clientY; el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointerup', () => { down = false; });
+    el.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      const dx = e.clientX - lx, dy = e.clientY - ly;
+      lx = e.clientX; ly = e.clientY;
+      this.pivot.rotation.y += dx * 0.008;
+      this.pivot.rotation.x = Math.max(-1.2, Math.min(1.2, this.pivot.rotation.x + dy * 0.008));
+    });
+    el.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.camera.position.multiplyScalar(e.deltaY > 0 ? 1.08 : 0.92);
+      this.camera.lookAt(0, 0, 0);
+    }, { passive: false });
+    el.addEventListener('dblclick', () => this.reset());
+  }
+
+  reset() {
+    this.pivot.rotation.set(0.18, -0.55, 0);
+    if (this.home) this.camera.position.copy(this.home);
+    this.camera.lookAt(0, 0, 0);
+  }
+
+  resize() {
+    const w = this.container.clientWidth || 600;
+    const h = this.container.clientHeight || 420;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  tick() {
+    if (this.disposed) return;
+    this.renderer.render(this.scene, this.camera);
+    this.raf = requestAnimationFrame(this.tick);
+  }
+
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    this.observer?.disconnect();
+    this.renderer.dispose();
+    this.container.innerHTML = '';
+  }
+}

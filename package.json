@@ -2,7 +2,7 @@
   "name": "raskroy",
   "version": "1.0.0",
   "private": true,
-  "description": "Раскрой — макеты для лазерной резки фанеры: 190 моделей, раскладка на A4, SVG/DXF, конвертер",
+  "description": "Раскрой — макеты для лазерной резки фанеры: 73 объёмные модели, раскладка на A4 и меньше, SVG/DXF, конвертер",
   "type": "module",
   "license": "MIT",
   "scripts": {
@@ -10,7 +10,8 @@
     "build": "node tools/build.mjs"
   },
   "dependencies": {
-    "clipper-lib": "^6.4.2"
+    "clipper-lib": "^6.4.2",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@electron/asar": "^4.3.4",

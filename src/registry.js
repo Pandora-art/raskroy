@@ -11,7 +11,9 @@ export function prepareModel(id, cfg = {}) {
   const model = getModel(id);
   if (!model) throw new Error(`Нет модели ${id}`);
   const config = { ...DEFAULT_CONFIG, ...cfg };
-  const built = buildModel(model, { thickness: config.thickness, fit: config.fit, params: cfg.params || {} });
+  const raw = buildModel(model, { thickness: config.thickness, fit: config.fit, params: cfg.params || {} });
+  const scale = modelScale(raw.parts, config);
+  const built = scale === 1 ? raw : { ...raw, parts: raw.parts.map((part) => scalePart(part, scale)) };
   const layout = layoutParts(built.parts, {
     sheetW: config.sheetW,
     sheetH: config.sheetH,
@@ -20,8 +22,11 @@ export function prepareModel(id, cfg = {}) {
     kerf: config.kerf,
     allowRotate: true,
   });
-  const prepared = { model, config, params: built.params, parts: built.parts, layout, notes: built.notes || [] };
+  const prepared = { model, config, params: built.params, parts: built.parts, layout, notes: built.notes || [], scale };
   prepared.warnings = modelWarnings(prepared);
+  if (scale !== 1 && model.category !== 'felt') {
+    prepared.warnings.push(`Масштаб ${Math.round(scale * 100)} %: пазы и шипы изменились — проверьте тестовым пазом.`);
+  }
   prepared.stats = {
     ...layout.stats,
     sheets: layout.sheets.length,
@@ -59,7 +64,8 @@ export function validateModel(model, { thickness = 3, fit = 0.15, params = {} } 
     const si = selfIntersections(part.outline, 1);
     if (si.length) errors.push(`${part.id}: самопересечение в ${si[0].map((v) => v.toFixed(1)).join(',')}`);
     const b = bbox(part.outline);
-    if (b.w > 200.01 || b.h > 287.01) errors.push(`${part.id}: ${b.w.toFixed(1)}×${b.h.toFixed(1)} мм не влезает на A4`);
+    const fitsA4 = (b.w <= 200.01 && b.h <= 287.01) || (b.h <= 200.01 && b.w <= 287.01);
+    if (!fitsA4) errors.push(`${part.id}: ${b.w.toFixed(1)}×${b.h.toFixed(1)} мм не влезает на A4`);
     for (const h of part.holes || []) {
       if (!pointInPolygon(h[0], part.outline)) errors.push(`${part.id}: отверстие снаружи`);
       if (selfIntersections(h, 1).length) errors.push(`${part.id}: самопересекающееся отверстие`);
@@ -70,6 +76,37 @@ export function validateModel(model, { thickness = 3, fit = 0.15, params = {} } 
   const layout = layoutParts(built.parts, { kerf: 0.15 });
   if (layout.unplaced.length) errors.push(`не разложилось: ${layout.unplaced.map((u) => u.name).join(', ')}`);
   return { errors, built, layout };
+}
+
+/** Коэффициент пропорционального масштаба модели под выбранный лист. */
+export function modelScale(parts, config = {}) {
+  const mode = config.scaleMode || 'none';
+  if (mode === 'none') return 1;
+  if (mode === 'percent') return Math.max(0.1, Math.min(2, (Number(config.scalePercent) || 100) / 100));
+  const margin = Number(config.margin) || 5;
+  const usableW = Math.max(20, (Number(config.sheetW) || 210) - 2 * margin);
+  const usableH = Math.max(20, (Number(config.sheetH) || 297) - 2 * margin);
+  if (mode === 'fit') {
+    let maxW = 0;
+    let maxH = 0;
+    for (const part of parts) {
+      const b = bbox(part.outline);
+      maxW = Math.max(maxW, b.w);
+      maxH = Math.max(maxH, b.h);
+    }
+    if (!maxW || !maxH) return 1;
+    return Math.min(1, usableW / maxW, usableH / maxH);
+  }
+  if (mode === 'area') {
+    const base = (210 - 2 * 5) * (297 - 2 * 5);
+    return Math.min(1, Math.sqrt((usableW * usableH) / base));
+  }
+  return 1;
+}
+
+export function scalePart(part, k) {
+  const s = (pts) => pts.map(([x, y]) => [x * k, y * k]);
+  return { ...part, outline: s(part.outline), holes: (part.holes || []).map(s) };
 }
 
 /** Габариты детали для карточки. */

@@ -51,7 +51,7 @@
     <div class="page">
       <section class="hero">
         <div class="hero-copy">
-          <p class="eyebrow">190 моделей · фанера 3 мм · лист A4</p>
+          <p class="eyebrow">73 модели · фанера 3 мм · лист A4</p>
           <h1>Макеты, которые<br>сразу режутся</h1>
           <p class="hero-lead">Готовые раскладки для лазера: детали уже разложены на A4, рез компенсирован, шипы и пазы рассчитаны под вашу фанеру. Скачайте SVG или DXF и режьте.</p>
           <div class="hero-tags">
@@ -63,6 +63,7 @@
         <aside class="spec-card">
           <div class="spec-row"><span class="spec-label">Материал</span><b id="spec-mat">Фанера 3 мм</b></div>
           <div class="spec-row"><span class="spec-label">Лист</span><b id="spec-sheet">210 × 297 мм</b></div>
+          <div class="spec-row"><span class="spec-label">Масштаб</span><b id="spec-scale">как задано</b></div>
           <div class="spec-row"><span class="spec-label">Ширина реза</span><b id="spec-kerf">0,15 мм</b></div>
           <div class="spec-row"><span class="spec-label">Зазор</span><b id="spec-fit">0,15 мм</b></div>
           <p class="spec-note">Настройки можно изменить — все модели пересчитаются.</p>
@@ -121,6 +122,7 @@
           <div class="mini-badges" id="model-badges"></div>
           <div class="head-actions">
             <button type="button" class="ghost-btn" id="model-fav">★ В избранное</button>
+            <button type="button" class="ghost-btn" id="open-engrave">Гравировка</button>
             <button type="button" class="primary-btn" id="top-zip">Скачать ZIP</button>
           </div>
         </div>
@@ -137,6 +139,13 @@
             <p id="machine-desc">Фанера 3 мм, лист A4, компенсация реза 0,15 мм.</p>
             <button type="button" class="link" id="open-settings">Изменить настройки</button>
           </div>
+          <div class="format-box">
+            <h3>Формат и масштаб</h3>
+            <label class="field"><span>Лист</span><select id="quick-preset"></select></label>
+            <label class="field"><span>Масштаб</span><select id="quick-scale"></select></label>
+            <label class="field" id="quick-percent-wrap"><span>Процент</span><input id="quick-percent" type="number" min="25" max="150" step="1" value="100"></label>
+            <p class="hint" id="quick-info"></p>
+          </div>
           <div class="file-hint">
             <b>Что скачивается</b>
             <span>SVG и DXF по листам, 1:1 в миллиметрах. Открываются в LightBurn, RDWorks, LaserGRBL и другом ПО станка.</span>
@@ -147,6 +156,7 @@
           <div class="stage-tabs" role="tablist">
             <button type="button" class="active" data-tab="layout">Раскладка</button>
             <button type="button" data-tab="parts">Детали</button>
+            <button type="button" data-tab="3d">3D</button>
             <button type="button" data-tab="assembly">Сборка</button>
           </div>
 
@@ -168,6 +178,11 @@
           </div>
 
           <div id="tab-parts" class="tab-panel" hidden></div>
+          <div id="tab-3d" class="tab-panel" hidden>
+            <div class="viewer3d-head"><b id="viewer3d-mode">3D-просмотр</b><button type="button" class="ghost-btn" id="viewer3d-reset">Сбросить вид</button></div>
+            <div id="viewer3d" class="viewer3d"></div>
+            <p class="hint">Поверните мышью или пальцем, колесо — масштаб, двойной щелчок — сброс.</p>
+          </div>
           <div id="tab-assembly" class="tab-panel" hidden></div>
         </section>
       </div>
