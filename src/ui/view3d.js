@@ -389,6 +389,48 @@ function dinoScene() {
   }
   return { group, mode: 'assembled' };
 }
+function meshPart(part, depth) {
+  const geo = shapeFromPart(part, depth);
+  if (!geo) return null;
+  geo.center();
+  return addMesh(new THREE.Group(), geo, PALETTE[0], true).parent;
+}
+function actualScene(prepared) {
+  const group = new THREE.Group();
+  const parts = prepared.parts || [];
+  const byId = (id) => parts.find((p) => p.id === id);
+  const body = byId('body'), leg = byId('leg');
+  if (body && leg) {
+    const b = bboxOf(body);
+    const bodyMesh = addMesh(group, shapeFromPart(body, 3), 0xd9a36f, true);
+    bodyMesh.position.set(0, b.h / 2, 0);
+    const legMesh = addMesh(group, shapeFromPart(leg, 3), 0xc48150, true);
+    const lb = bboxOf(leg);
+    legMesh.position.set(-b.w * 0.22, lb.h / 2 - 8, 0);
+    const leg2 = legMesh.clone(); leg2.position.x = b.w * 0.22; group.add(leg2);
+    return { group, mode: 'dino' };
+  }
+  const bottom = byId('bottom'), front = byId('front'), side = byId('side');
+  if (bottom && front && side) {
+    const W = bboxOf(bottom).w, D = bboxOf(bottom).h, H = bboxOf(front).h;
+    const b = addMesh(group, shapeFromPart(bottom, 3), 0xe4c79e, true); b.geometry.center(); b.geometry.rotateX(-Math.PI / 2); b.position.y = 0;
+    for (const z of [-D / 2, D / 2]) { const m = addMesh(group, shapeFromPart(front, 3), 0xead5b2, true); m.geometry.center(); m.geometry.rotateX(Math.PI / 2); m.position.set(0, H / 2, z); }
+    for (const x of [-W / 2, W / 2]) { const m = addMesh(group, shapeFromPart(side, 3), 0xdfc39a, true); m.geometry.center(); m.geometry.rotateY(Math.PI / 2); m.position.set(x, H / 2, 0); }
+    const roof = byId('roof'), gable = byId('gable');
+    if (roof) { const m = addMesh(group, shapeFromPart(roof, 3), 0xc48150, true); m.geometry.center(); m.position.set(0, H + 20, 0); }
+    if (gable) { const m = addMesh(group, shapeFromPart(gable, 3), 0xead5b2, true); m.geometry.center(); m.position.set(0, H + 18, -D / 2); }
+    return { group, mode: 'box' };
+  }
+  const base = byId('base'), back = byId('back'), lip = byId('lip');
+  if (base && back) {
+    const W = bboxOf(base).w, D = bboxOf(base).h;
+    const b = addMesh(group, shapeFromPart(base, 3), 0xe4c79e, true); b.geometry.center(); b.geometry.rotateX(-Math.PI / 2); b.position.y = 0;
+    const m = addMesh(group, shapeFromPart(back, 3), 0xead5b2, true); m.geometry.center(); m.geometry.rotateX(Math.PI / 2); m.position.set(0, bboxOf(back).h / 2, -D / 2 + 5);
+    if (lip) { const l = addMesh(group, shapeFromPart(lip, 3), 0xd2a97b, true); l.geometry.center(); l.geometry.rotateX(Math.PI / 2); l.position.set(0, 10, D / 2 - 4); }
+    return { group, mode: 'stand' };
+  }
+  return partsScene(prepared);
+}
 function bboxOf(part) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const [x, y] of part.outline) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); }
@@ -431,29 +473,7 @@ export class Viewer3D {
   }
 
   build() {
-    const p = this.preview;
-    if (p) {
-      if (p.kind === 'house') return houseScene(p);
-      if (p.kind === 'calendar') return calendarScene(p);
-      if (p.kind === 'dollhouse') return dollhouseScene(p);
-      if (p.kind === 'lighthouse') return lighthouseScene(p);
-      if (p.kind === 'car') return carScene(p);
-      if (p.kind === 'windmill') return windmillScene(p);
-      if (p.kind === 'ferris') return ferrisScene(p);
-      if (p.kind === 'gears') return gearsScene(p);
-      if (p.kind === 'tower') return towerScene(p);
-      if (p.kind === 'bridge') return bridgeScene(p);
-      if (p.kind === 'plane') return planeScene(p);
-      if (p.kind === 'boat') return boatScene(p);
-      if (p.kind === 'puzzle') return puzzleScene(p);
-      if (p.kind === 'stand') return standScene(p);
-      if (p.kind === 'rocket') return rocketScene(p);
-      if (p.kind === 'dino') return dinoScene(p);
-      return boxScene(p);
-    }
-    const model = this.prepared.model;
-    if (model.category === 'felt' || this.prepared.parts.length <= 1) return flatScene(this.prepared);
-    return partsScene(this.prepared);
+    return actualScene(this.prepared);
   }
 
   centerAndFit(group) {

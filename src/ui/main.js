@@ -386,7 +386,8 @@ function render3D() {
   const preview = autoAssembledPreview(state.prepared);
   state.viewer3d = new Viewer3D(container, state.prepared, preview);
   const mode = document.getElementById('viewer3d-mode');
-  if (mode) mode.textContent = preview || state.prepared.parts.length <= 1 ? 'Собранное изделие' : '3D-детали';
+  const assembled = state.viewer3d?.mode && ['box', 'stand', 'dino'].includes(state.viewer3d.mode);
+  if (mode) mode.textContent = assembled ? 'Собранное изделие' : '3D-детали';
   document.getElementById('viewer3d-reset').onclick = () => { state.exploded3d = false; state.viewer3d?.setExploded(false); state.viewer3d?.reset(); };
   document.getElementById('viewer3d-explode').onclick = () => {
     state.exploded3d = !state.exploded3d;
@@ -400,57 +401,6 @@ function render3D() {
       ? `✓ Сборка проверена: <b>${a.parts}</b> ${plural(a.parts, 'деталь', 'детали', 'деталей')} · <b>${a.sheets}</b> ${plural(a.sheets, 'лист', 'листа', 'листов')} · все контуры замкнуты`
       : `⚠ ${a.issues.map(esc).join('; ')}`;
   }
-  const img = document.getElementById('prerender3d');
-  const caption = document.getElementById('prerender-caption');
-  const photoKey = `raskroy.photo.v1.${state.prepared.model.id}`;
-  const savedPhoto = loadJson(photoKey, null);
-  if (img) {
-    img.removeAttribute('src');
-    if (savedPhoto) {
-      img.src = savedPhoto;
-      if (caption) caption.textContent = 'Фото готового изделия';
-    } else {
-      setTimeout(() => {
-        if (!state.viewer3d) return;
-        const data = state.viewer3d.snapshot();
-        if (data) img.src = data;
-        if (caption) caption.textContent = 'Фотореалистичный пререндер · фанера 3 мм';
-      }, 180);
-    }
-  }
-  const photoInput = document.getElementById('photo-input');
-  if (photoInput) {
-    photoInput.value = '';
-    photoInput.onchange = async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const im = new Image();
-        im.onload = () => {
-          const sc = Math.min(1, 900 / im.width);
-          const c = document.createElement('canvas');
-          c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
-          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-          const data = c.toDataURL('image/jpeg', 0.86);
-          try { localStorage.setItem(photoKey, JSON.stringify(data)); } catch { /* ignore */ }
-          img.src = data;
-          if (caption) caption.textContent = 'Фото готового изделия';
-          toast('Фото добавлено');
-        };
-        im.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    };
-  }
-  const photoClear = document.getElementById('photo-clear');
-  if (photoClear) photoClear.onclick = () => {
-    try { localStorage.removeItem(photoKey); } catch { /* ignore */ }
-    if (caption) caption.textContent = 'Фотореалистичный пререндер · фанера 3 мм';
-    const data = state.viewer3d?.snapshot();
-    if (data) img.src = data;
-    toast('Фото сброшено');
-  };
 }
 
 function renderAssemblyTab() {
@@ -461,11 +411,28 @@ function renderAssemblyTab() {
   const partChips = state.prepared.parts.map((part, i) => `<span class="part-chip"><b>${i + 1}</b> ${esc(part.name)}${part.qty > 1 ? ` × ${part.qty}` : ''}</span>`).join('');
   document.getElementById('tab-assembly').innerHTML = `<div class="assembly">
     <div class="assembly-summary"><b>${state.prepared.stats.partCount} ${plural(state.prepared.stats.partCount, 'деталь', 'детали', 'деталей')}</b> · ${state.prepared.stats.sheets} ${plural(state.prepared.stats.sheets, 'лист', 'листа', 'листов')} · все номера совпадают с деталями на листе и в 3D</div>
+    <div class="assembly-photo"><div class="assembled-label">Фотореалистичный пререндер готового изделия</div><img id="assembly-photo-img" alt="Готовое изделие из фанеры"></div>
     <p>${esc(info.about || model.summary)}</p>
     <h3>1. Разложите детали по номерам</h3><div class="assembly-parts">${partChips}</div>
     ${steps ? `<h3>2. Порядок сборки</h3><div class="steps">${steps}</div>` : ''}
     ${tips ? `<div class="tips"><b>Советы</b><ul>${tips}</ul></div>` : ''}
   </div>`;
+  renderAssemblyPhoto();
+}
+
+function renderAssemblyPhoto() {
+  const img = document.getElementById('assembly-photo-img');
+  if (!img) return;
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px;height:480px;pointer-events:none';
+  document.body.appendChild(holder);
+  const viewer = new Viewer3D(holder, state.prepared, null);
+  setTimeout(() => {
+    const data = viewer.snapshot();
+    if (data) img.src = data;
+    viewer.dispose();
+    holder.remove();
+  }, 220);
 }
 
 function autoAssembledPreview(prepared) {
