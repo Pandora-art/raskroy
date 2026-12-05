@@ -5,7 +5,6 @@ import { sheetDxf } from '../cut/dxf.js';
 import { modelExport, importExport } from '../cut/export.js';
 import { parseFiles, prepareImport } from '../convert/index.js';
 import { bbox } from '../core/geom.js';
-import { productPreviewSvg } from './iso.js';
 import { Viewer3D } from './view3d.js';
 import { imageToSegments, engravingSvg } from '../engrave.js';
 
@@ -411,28 +410,11 @@ function renderAssemblyTab() {
   const partChips = state.prepared.parts.map((part, i) => `<span class="part-chip"><b>${i + 1}</b> ${esc(part.name)}${part.qty > 1 ? ` × ${part.qty}` : ''}</span>`).join('');
   document.getElementById('tab-assembly').innerHTML = `<div class="assembly">
     <div class="assembly-summary"><b>${state.prepared.stats.partCount} ${plural(state.prepared.stats.partCount, 'деталь', 'детали', 'деталей')}</b> · ${state.prepared.stats.sheets} ${plural(state.prepared.stats.sheets, 'лист', 'листа', 'листов')} · все номера совпадают с деталями на листе и в 3D</div>
-    <div class="assembly-photo"><div class="assembled-label">Фотореалистичный пререндер готового изделия</div><img id="assembly-photo-img" alt="Готовое изделие из фанеры"></div>
     <p>${esc(info.about || model.summary)}</p>
     <h3>1. Разложите детали по номерам</h3><div class="assembly-parts">${partChips}</div>
     ${steps ? `<h3>2. Порядок сборки</h3><div class="steps">${steps}</div>` : ''}
     ${tips ? `<div class="tips"><b>Советы</b><ul>${tips}</ul></div>` : ''}
   </div>`;
-  renderAssemblyPhoto();
-}
-
-function renderAssemblyPhoto() {
-  const img = document.getElementById('assembly-photo-img');
-  if (!img) return;
-  const holder = document.createElement('div');
-  holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:640px;height:480px;pointer-events:none';
-  document.body.appendChild(holder);
-  const viewer = new Viewer3D(holder, state.prepared, null);
-  setTimeout(() => {
-    const data = viewer.snapshot();
-    if (data) img.src = data;
-    viewer.dispose();
-    holder.remove();
-  }, 220);
 }
 
 function autoAssembledPreview(prepared) {
