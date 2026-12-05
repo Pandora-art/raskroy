@@ -275,7 +275,7 @@ export class Viewer3D {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xf8f0e2);
     this.camera = new THREE.PerspectiveCamera(32, 1, 1, 4000);
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -382,6 +382,15 @@ export class Viewer3D {
     if (this.disposed) return;
     this.renderer.render(this.scene, this.camera);
     this.raf = requestAnimationFrame(this.tick);
+  }
+
+  snapshot() {
+    this.renderer.render(this.scene, this.camera);
+    try {
+      return this.renderer.domElement.toDataURL('image/jpeg', 0.86);
+    } catch {
+      return '';
+    }
   }
 
   dispose() {

@@ -351,3 +351,11 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .viewer3d-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
 .viewer3d-head b{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
 #tab-3d .hint{margin-top:8px}
+
+.viewer3d-row{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(180px,.7fr);gap:12px;align-items:stretch}
+.prerender-card{margin:0;border:1px solid var(--line);border-radius:14px;background:#fff;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:260px}
+.prerender-card img{width:100%;height:100%;object-fit:contain;border-radius:9px;background:#f8f0e2;min-height:220px}
+.prerender-card figcaption{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);text-align:center}
+.assembly-check{border-radius:10px;padding:9px 12px;font-size:12px;margin-top:10px;background:#eef5e8;color:#3f5e2e;border:1px solid #cfdcc2}
+.assembly-check.bad{background:#fbebe4;color:#8a3d21;border-color:#ecc9b8}
+@media(max-width:900px){.viewer3d-row{grid-template-columns:1fr}.prerender-card{min-height:180px}.prerender-card img{min-height:150px}}

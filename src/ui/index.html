@@ -180,7 +180,11 @@
           <div id="tab-parts" class="tab-panel" hidden></div>
           <div id="tab-3d" class="tab-panel" hidden>
             <div class="viewer3d-head"><b id="viewer3d-mode">3D-просмотр</b><button type="button" class="ghost-btn" id="viewer3d-reset">Сбросить вид</button></div>
-            <div id="viewer3d" class="viewer3d"></div>
+            <div class="viewer3d-row">
+              <div id="viewer3d" class="viewer3d"></div>
+              <figure class="prerender-card"><img id="prerender3d" alt="Пререндер собранного изделия"><figcaption>Пререндер · статичный вид</figcaption></figure>
+            </div>
+            <div class="assembly-check" id="assembly-check"></div>
             <p class="hint">Поверните мышью или пальцем, колесо — масштаб, двойной щелчок — сброс.</p>
           </div>
           <div id="tab-assembly" class="tab-panel" hidden></div>

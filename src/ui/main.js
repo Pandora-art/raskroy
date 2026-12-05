@@ -385,8 +385,25 @@ function render3D() {
   const preview = state.prepared.model.preview || autoBoxPreview(state.prepared);
   state.viewer3d = new Viewer3D(container, state.prepared, preview);
   const mode = document.getElementById('viewer3d-mode');
-  if (mode) mode.textContent = preview || state.prepared.model.category === 'felt' || state.prepared.parts.length <= 1 ? 'Собранное изделие' : '3D-детали';
+  if (mode) mode.textContent = preview || state.prepared.parts.length <= 1 ? 'Собранное изделие' : '3D-детали';
   document.getElementById('viewer3d-reset').onclick = () => state.viewer3d?.reset();
+  const check = document.getElementById('assembly-check');
+  if (check) {
+    const a = state.prepared.assembly || { ok: false, issues: ['нет проверки'] };
+    check.className = `assembly-check ${a.ok ? 'ok' : 'bad'}`;
+    check.innerHTML = a.ok
+      ? `✓ Сборка проверена: <b>${a.parts}</b> ${plural(a.parts, 'деталь', 'детали', 'деталей')} · <b>${a.sheets}</b> ${plural(a.sheets, 'лист', 'листа', 'листов')} · все контуры замкнуты`
+      : `⚠ ${a.issues.map(esc).join('; ')}`;
+  }
+  const img = document.getElementById('prerender3d');
+  if (img) {
+    img.removeAttribute('src');
+    setTimeout(() => {
+      if (!state.viewer3d) return;
+      const data = state.viewer3d.snapshot();
+      if (data) img.src = data;
+    }, 180);
+  }
 }
 
 function renderAssemblyTab() {

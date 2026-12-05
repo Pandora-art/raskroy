@@ -211,6 +211,13 @@ for (const id of ['tea-uyut', 'card-recipes', 'jewel-classic', 'feed-cottage', '
   if (!m.preview) bad(`preview ${id}`, 'нет preview'); else ok(`preview ${id}`);
 }
 
+// ── 8. Проверка сборки всех моделей ──
+for (const m of MODELS) {
+  const p = prepareModel(m.id);
+  if (!p.assembly || !p.assembly.ok) bad(`assembly ${m.id}`, (p.assembly?.issues || ['нет отчёта']).join('; '));
+  else ok(`assembly ${m.id}`);
+}
+
 console.log(`\n\nГотово: ${pass} проверок, ошибок ${fail}.`);
 if (fail) {
   console.log('\nОшибки:');

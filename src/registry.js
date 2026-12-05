@@ -34,7 +34,27 @@ export function prepareModel(id, cfg = {}) {
     partCount: built.parts.reduce((s, p) => s + (p.qty || 1), 0),
     area: built.parts.reduce((s, p) => s + Math.abs(area(p.outline)) * (p.qty || 1), 0),
   };
+  prepared.assembly = assemblyReport(prepared);
   return prepared;
+}
+
+/** Проверка, что все детали на месте, контуры замкнуты и раскладка полная. */
+export function assemblyReport(prepared) {
+  const issues = [];
+  const parts = prepared.parts || [];
+  const total = parts.reduce((sum, p) => sum + (p.qty || 1), 0);
+  if (total < 3) issues.push('меньше трёх деталей');
+  for (const part of parts) {
+    if (!part.outline || part.outline.length < 3) issues.push(`пустая деталь «${part.name}»`);
+    else {
+      if (Math.abs(area(part.outline)) < 1) issues.push(`нулевая площадь «${part.name}»`);
+      if (selfIntersections(part.outline, 1).length) issues.push(`самопересечение «${part.name}»`);
+      for (const h of part.holes || []) if (!pointInPolygon(h[0], part.outline)) issues.push(`отверстие снаружи «${part.name}»`);
+    }
+  }
+  if (prepared.layout?.unplaced?.length) issues.push(`не разложилось: ${prepared.layout.unplaced.map((u) => u.name).join(', ')}`);
+  if (prepared.scale !== 1) issues.push('масштаб изменён — проверьте пазы');
+  return { ok: issues.length === 0, issues, parts: prepared.stats?.partCount || parts.length, sheets: prepared.layout?.sheets?.length || 0 };
 }
 
 /** Предупреждения для человека: деталь не влезла, контур самопересекается, отверстие снаружи. */
