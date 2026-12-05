@@ -3,6 +3,43 @@ import * as THREE from 'three';
 
 const PALETTE = [0xe7cfaa, 0xf2dfc0, 0xd4b183, 0xc38d5c, 0xa96b43, 0xf7ead3, 0xbf8a5b, 0xe4bc8e];
 const INK = 0x7d4528;
+let woodTex = null;
+let woodBump = null;
+function makeWood() {
+  if (woodTex) return;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#d8b07a'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 260; i++) {
+    const y = Math.random() * 512;
+    g.strokeStyle = `rgba(${120 + Math.random() * 50},${72 + Math.random() * 35},${35 + Math.random() * 25},${0.05 + Math.random() * 0.12})`;
+    g.lineWidth = 0.6 + Math.random() * 2.2;
+    g.beginPath();
+    for (let x = 0; x <= 512; x += 8) {
+      const yy = y + Math.sin((x / 512) * Math.PI * (2 + Math.random() * 3) + i) * (2 + Math.random() * 4);
+      if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy);
+    }
+    g.stroke();
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 3 + Math.random() * 10;
+    g.strokeStyle = 'rgba(95,55,28,0.18)'; g.lineWidth = 1.2;
+    g.beginPath(); g.ellipse(x, y, r, r * 0.55, Math.random() * Math.PI, 0, Math.PI * 2); g.stroke();
+  }
+  woodTex = new THREE.CanvasTexture(c);
+  woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping;
+  woodTex.repeat.set(1.8, 1.8);
+  woodTex.colorSpace = THREE.SRGBColorSpace;
+  woodTex.anisotropy = 4;
+  const b = document.createElement('canvas'); b.width = 512; b.height = 512;
+  const bg = b.getContext('2d'); bg.drawImage(c, 0, 0); bg.globalCompositeOperation = 'saturation'; bg.fillStyle = '#808080'; bg.fillRect(0, 0, 512, 512);
+  woodBump = new THREE.CanvasTexture(b);
+  woodBump.wrapS = woodBump.wrapT = THREE.RepeatWrapping; woodBump.repeat.set(1.8, 1.8);
+}
+function woodMaterial(color = 0xffffff, opts = {}) {
+  makeWood();
+  return new THREE.MeshStandardMaterial({ map: woodTex, bumpMap: woodBump, bumpScale: 0.018, color, roughness: 0.72, metalness: 0.02, ...opts });
+}
 
 function shapeFromPart(part, depth) {
   const shape = new THREE.Shape();
@@ -23,7 +60,7 @@ function shapeFromPart(part, depth) {
 }
 
 function addMesh(group, geo, color, edges = true) {
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.02, side: THREE.DoubleSide });
+  const mat = woodMaterial(color, { side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
@@ -37,7 +74,7 @@ function addMesh(group, geo, color, edges = true) {
 
 function panel(group, w, h, d, color, x, y, z, rx = 0, ry = 0, rz = 0) {
   const geo = new THREE.BoxGeometry(w, h, d);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+  const mesh = new THREE.Mesh(geo, woodMaterial(color));
   mesh.position.set(x, y, z);
   mesh.rotation.set(rx, ry, rz);
   mesh.castShadow = true; mesh.receiveShadow = true;
@@ -169,7 +206,7 @@ function dollhouseScene(preview) {
 
 function cylinder(group, rTop, rBot, h, color, x, y, z, seg = 16) {
   const geo = new THREE.CylinderGeometry(rTop, rBot, h, seg);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+  const mesh = new THREE.Mesh(geo, woodMaterial(color));
   mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh); return mesh;
 }
 function lighthouseScene(p) {
@@ -179,15 +216,15 @@ function lighthouseScene(p) {
   cylinder(group, R * 0.92, R, H, 0xe9d3ae, 0, H / 2, 0, 24);
   cylinder(group, R + 8, R + 8, 6, 0xd2a97b, 0, H + 4, 0, 24);
   cylinder(group, R * 0.62, R * 0.72, 46, 0xf2dcb0, 0, H + 30, 0, 16);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(R * 0.78, 48, 16), new THREE.MeshStandardMaterial({ color: 0xb96f43, roughness: 0.8 }));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(R * 0.78, 48, 16), woodMaterial(0xb96f43));
   roof.position.set(0, H + 78, 0); group.add(roof);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    const win = new THREE.Mesh(new THREE.BoxGeometry(10, 14, 2), new THREE.MeshStandardMaterial({ color: 0xf7e2a6 }));
+    const win = new THREE.Mesh(new THREE.BoxGeometry(10, 14, 2), woodMaterial(0xf7e2a6));
     win.position.set(Math.cos(a) * R * 0.97, H + 30, Math.sin(a) * R * 0.97); win.rotation.y = -a; group.add(win);
   }
   for (const [y, size] of [[H * 0.35, 14], [H * 0.55, 10], [H * 0.72, 8]]) {
-    const win = new THREE.Mesh(new THREE.BoxGeometry(size, size, 2), new THREE.MeshStandardMaterial({ color: 0x6b4226 }));
+    const win = new THREE.Mesh(new THREE.BoxGeometry(size, size, 2), woodMaterial(0x6b4226));
     win.position.set(0, y, -R * 0.98); group.add(win);
   }
   return { group, mode: 'assembled' };
@@ -199,12 +236,12 @@ function carScene(p) {
   panel(group, 70, 26, D + 6, 0xc48150, -W * 0.2, 25, 0);
   panel(group, 34, 22, D + 4, 0xe0b784, W * 0.28, 24, 0);
   for (const x of [-W * 0.32, W * 0.32]) for (const z of [-D / 2 - 4, D / 2 + 4]) {
-    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 8, 24), new THREE.MeshStandardMaterial({ color: 0x6a4328, roughness: 0.9 }));
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 8, 24), woodMaterial(0x6a4328));
     wheel.rotation.z = Math.PI / 2; wheel.position.set(x, 20, z); wheel.castShadow = true; group.add(wheel);
   }
-  const driver = new THREE.Mesh(new THREE.CylinderGeometry(12, 14, 24, 16), new THREE.MeshStandardMaterial({ color: 0x4e7c8a }));
+  const driver = new THREE.Mesh(new THREE.CylinderGeometry(12, 14, 24, 16), woodMaterial(0x4e7c8a));
   driver.position.set(W * 0.05, 40, 0); group.add(driver);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe9c9a5 }));
+  const head = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), woodMaterial(0xe9c9a5));
   head.position.set(W * 0.05, 58, 0); group.add(head);
   return { group, mode: 'assembled' };
 }
@@ -212,10 +249,10 @@ function windmillScene(p) {
   const group = new THREE.Group();
   const W = p.W || 110, H = p.H || 170;
   panel(group, W, H, W, 0xe4c79e, 0, H / 2, 0);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(W * 0.72, 44, 4), new THREE.MeshStandardMaterial({ color: 0xb96f43 }));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(W * 0.72, 44, 4), woodMaterial(0xb96f43));
   roof.rotation.y = Math.PI / 4; roof.position.set(0, H + 22, 0); group.add(roof);
   for (let i = 0; i < 4; i++) {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(10, 90, 2), new THREE.MeshStandardMaterial({ color: 0xd9a36f }));
+    const b = new THREE.Mesh(new THREE.BoxGeometry(10, 90, 2), woodMaterial(0xd9a36f));
     b.position.set(Math.cos(i * Math.PI / 2) * 30, H * 0.7 + Math.sin(i * Math.PI / 2) * 30, -W / 2 - 8);
     b.rotation.z = i * Math.PI / 2; group.add(b);
   }
@@ -225,14 +262,14 @@ function ferrisScene(p) {
   const group = new THREE.Group();
   const W = p.W || 190, R = W / 2 - 12, H = p.H || 210;
   for (const z of [-15, 15]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 5, 10, 48), new THREE.MeshStandardMaterial({ color: 0xc48150 }));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 5, 10, 48), woodMaterial(0xc48150));
     ring.position.set(0, H * 0.7, z); group.add(ring);
   }
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(R, 4, 4), new THREE.MeshStandardMaterial({ color: 0xd9a36f }));
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(R, 4, 4), woodMaterial(0xd9a36f));
     sp.position.set(Math.cos(a) * R / 2, H * 0.7 + Math.sin(a) * R / 2, 0); sp.rotation.z = a; group.add(sp);
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(26, 22, 22), new THREE.MeshStandardMaterial({ color: 0xe7c48e }));
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(26, 22, 22), woodMaterial(0xe7c48e));
     cab.position.set(Math.cos(a) * R, H * 0.7 + Math.sin(a) * R, 0); group.add(cab);
   }
   panel(group, W, 12, 70, 0xdfc39a, 0, 6, 0);
@@ -311,6 +348,26 @@ function puzzleScene() {
   }
   return { group, mode: 'assembled' };
 }
+function standScene(p) {
+  const group = new THREE.Group();
+  const W = p.W || 150, D = p.D || 100, H = p.H || 150;
+  panel(group, W, 8, D, 0xe4c79e, 0, 4, 0);
+  panel(group, W, H, 8, 0xead5b2, 0, H / 2, -D / 2 + 4);
+  panel(group, 8, H, D, 0xdfc39a, -W / 2 + 4, H / 2, 0);
+  panel(group, 8, H, D, 0xdfc39a, W / 2 - 4, H / 2, 0);
+  panel(group, W - 12, 7, D - 12, 0xd2a97b, 0, H * 0.38, 0);
+  panel(group, W - 12, 7, D - 12, 0xd2a97b, 0, H * 0.7, 0);
+  return { group, mode: 'assembled' };
+}
+function rocketScene(p) {
+  const group = new THREE.Group();
+  const W = p.W || 70, H = p.H || 180;
+  cylinder(group, W * 0.35, W * 0.35, H, 0xe4c79e, 0, H / 2, 0, 18);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(W * 0.35, W * 0.9, 18), woodMaterial(0xd9a36f));
+  nose.position.set(0, H + W * 0.45, 0); group.add(nose);
+  for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; panel(group, 8, 40, 30, 0xc48150, Math.cos(a) * W * 0.38, 20, Math.sin(a) * W * 0.38, 0, a, 0); }
+  return { group, mode: 'assembled' };
+}
 function bboxOf(part) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const [x, y] of part.outline) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); }
@@ -330,6 +387,9 @@ export class Viewer3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.innerHTML = '';
     container.appendChild(this.renderer.domElement);
     this.pivot = new THREE.Group();
@@ -364,6 +424,8 @@ export class Viewer3D {
       if (p.kind === 'plane') return planeScene(p);
       if (p.kind === 'boat') return boatScene(p);
       if (p.kind === 'puzzle') return puzzleScene(p);
+      if (p.kind === 'stand') return standScene(p);
+      if (p.kind === 'rocket') return rocketScene(p);
       return boxScene(p);
     }
     const model = this.prepared.model;
@@ -377,7 +439,7 @@ export class Viewer3D {
     group.position.sub(center);
     const size = box.getSize(new THREE.Vector3());
     this.radius = Math.max(size.x, size.y, size.z, 20);
-    const floor = new THREE.Mesh(new THREE.CylinderGeometry(this.radius * 0.85, this.radius * 0.9, 2, 64), new THREE.MeshStandardMaterial({ color: 0xead8bd, roughness: 1 }));
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(this.radius * 0.85, this.radius * 0.9, 2, 64), new THREE.MeshStandardMaterial({ color: 0xdcc5a5, roughness: 0.95 }));
     floor.position.y = -size.y / 2 - 2;
     floor.receiveShadow = true;
     this.pivot.add(floor);
@@ -388,11 +450,11 @@ export class Viewer3D {
   }
 
   lights() {
-    this.scene.add(new THREE.AmbientLight(0xfff4e0, 1.1));
-    const key = new THREE.DirectionalLight(0xffffff, 2.1);
+    this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8c6a4a, 1.25));
+    const key = new THREE.DirectionalLight(0xfff2df, 2.6);
     key.position.set(1, 2, 1.4);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.mapSize.set(2048, 2048);
     this.scene.add(key);
     const fill = new THREE.DirectionalLight(0xffd9b0, 0.6);
     fill.position.set(-1, 0.5, -1);
@@ -441,10 +503,26 @@ export class Viewer3D {
   }
 
   snapshot() {
-    this.renderer.render(this.scene, this.camera);
+    const cw = this.container.clientWidth || 600;
+    const ch = this.container.clientHeight || 420;
+    const W = 1400;
+    const H = Math.round(W * (ch / Math.max(cw, 1)));
+    const oldRot = this.pivot.rotation.clone();
+    const oldPos = this.camera.position.clone();
     try {
-      return this.renderer.domElement.toDataURL('image/jpeg', 0.86);
+      this.pivot.rotation.set(0.18, -0.55, 0);
+      this.camera.position.copy(this.home);
+      this.camera.aspect = W / H;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(W, H, false);
+      this.renderer.render(this.scene, this.camera);
+      const data = this.renderer.domElement.toDataURL('image/jpeg', 0.93);
+      this.pivot.rotation.copy(oldRot);
+      this.camera.position.copy(oldPos);
+      this.resize();
+      return data;
     } catch {
+      this.resize();
       return '';
     }
   }

@@ -382,7 +382,7 @@ function render3D() {
   const container = document.getElementById('viewer3d');
   if (!container) return;
   if (state.viewer3d) state.viewer3d.dispose();
-  const preview = state.prepared.model.preview || autoBoxPreview(state.prepared);
+  const preview = autoAssembledPreview(state.prepared);
   state.viewer3d = new Viewer3D(container, state.prepared, preview);
   const mode = document.getElementById('viewer3d-mode');
   if (mode) mode.textContent = preview || state.prepared.parts.length <= 1 ? 'Собранное изделие' : '3D-детали';
@@ -411,7 +411,7 @@ function renderAssemblyTab() {
   const info = model.info || {};
   const steps = (info.steps || []).map((s) => `<div class="step"><span>${esc(s)}</span></div>`).join('');
   const tips = (info.tips || []).map((t) => `<li>${esc(t)}</li>`).join('');
-  const previewData = model.preview || autoBoxPreview(state.prepared);
+  const previewData = autoAssembledPreview(state.prepared);
   const preview = previewData ? `<div class="assembled-preview"><div class="assembled-label">Так будет выглядеть собранное изделие</div>${productPreviewSvg(previewData)}</div>` : '';
   document.getElementById('tab-assembly').innerHTML = `<div class="assembly">
     ${preview}
@@ -419,6 +419,30 @@ function renderAssemblyTab() {
     ${steps ? `<h3>Порядок сборки</h3><div class="steps">${steps}</div>` : ''}
     ${tips ? `<div class="tips"><b>Советы</b><ul>${tips}</ul></div>` : ''}
   </div>`;
+}
+
+function autoAssembledPreview(prepared) {
+  const model = prepared.model;
+  if (model.preview) return model.preview;
+  const box = autoBoxPreview(prepared);
+  if (box) return box;
+  const parts = prepared.parts || [];
+  const dims = () => {
+    const bs = parts.map((p) => bbox(p.outline));
+    return { W: Math.max(...bs.map((b) => b.w), 80), D: Math.max(...bs.map((b) => b.h), 60), H: Math.max(...bs.map((b) => b.h), 80) };
+  };
+  const d = dims();
+  const id = model.id;
+  if (['house-lamp', 'shelf-house', 'birdhouse', 'bird-feeder'].includes(id)) return { kind: 'house', W: d.W, D: d.D, H: d.H, roofH: 45, label: model.name };
+  if (id === 'car-toy') return { kind: 'car', W: 160, D: 70, H: 70, label: model.name };
+  if (id === 'plane') return { kind: 'plane', W: 170, D: 80, H: 80, label: model.name };
+  if (id === 'boat-toy') return { kind: 'boat', W: 170, D: 70, H: 110, label: model.name };
+  if (id === 'rocket-toy') return { kind: 'rocket', W: 70, H: 180, D: 70, label: model.name };
+  if (id === 'constructor-organizer') return { kind: 'box', W: 190, D: 120, H: 120, lid: false, tray: true, label: model.name };
+  if (['phone-stand', 'tablet-stand', 'headphone-stand', 'laptop-dock', 'watch-stand', 'spice-rack', 'wine-holder', 'key-holder', 'magazine-holder', 'recipe-stand', 'remote-holder', 'controller-stand', 'board-stand', 'mug-tree', 'plant-stand', 'stacking-rings', 'spinning-top'].includes(id)) {
+    return { kind: 'stand', W: Math.min(180, d.W), D: Math.min(140, d.D), H: Math.min(180, Math.max(100, d.H)), label: model.name };
+  }
+  return null;
 }
 
 function autoBoxPreview(prepared) {
