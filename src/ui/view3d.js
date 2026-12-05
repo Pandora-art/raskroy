@@ -1,5 +1,6 @@
 // Интерактивный 3D-просмотр собранного изделия или 3D-деталей.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 const PALETTE = [0xe7cfaa, 0xf2dfc0, 0xd4b183, 0xc38d5c, 0xa96b43, 0xf7ead3, 0xbf8a5b, 0xe4bc8e];
 const INK = 0x7d4528;
@@ -56,7 +57,7 @@ function shapeFromPart(part, depth) {
     path.closePath();
     shape.holes.push(path);
   }
-  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 8 });
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: 0.35, bevelThickness: 0.35, bevelSegments: 1, curveSegments: 8 });
 }
 
 function addMesh(group, geo, color, edges = true) {
@@ -73,7 +74,7 @@ function addMesh(group, geo, color, edges = true) {
 }
 
 function panel(group, w, h, d, color, x, y, z, rx = 0, ry = 0, rz = 0) {
-  const geo = new THREE.BoxGeometry(w, h, d);
+  const geo = new RoundedBoxGeometry(w, h, d, 2, 0.7);
   const mesh = new THREE.Mesh(geo, woodMaterial(color));
   mesh.position.set(x, y, z);
   mesh.rotation.set(rx, ry, rz);
@@ -417,6 +418,7 @@ export class Viewer3D {
     const built = this.build();
     this.mode = built.mode;
     this.pivot.add(built.group);
+    this.group = built.group;
     this.centerAndFit(built.group);
     this.lights();
     this.bindControls();
@@ -501,6 +503,21 @@ export class Viewer3D {
       this.camera.lookAt(0, 0, 0);
     }, { passive: false });
     el.addEventListener('dblclick', () => this.reset());
+  }
+
+  setExploded(on) {
+    if (!this.group) return;
+    if (!this.explodedHome) {
+      this.explodedHome = [];
+      this.group.traverse((o) => { if (o.isMesh) this.explodedHome.push({ o, p: o.position.clone() }); });
+    }
+    for (const { o, p } of this.explodedHome) {
+      o.position.copy(p);
+      if (on) {
+        if (o.position.lengthSq() === 0) o.position.set(18, 18, 0); else o.position.multiplyScalar(1.7);
+      }
+    }
+    this.exploded = on;
   }
 
   reset() {

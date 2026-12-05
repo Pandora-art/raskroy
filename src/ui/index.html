@@ -179,10 +179,10 @@
 
           <div id="tab-parts" class="tab-panel" hidden></div>
           <div id="tab-3d" class="tab-panel" hidden>
-            <div class="viewer3d-head"><b id="viewer3d-mode">3D-просмотр</b><button type="button" class="ghost-btn" id="viewer3d-reset">Сбросить вид</button></div>
+            <div class="viewer3d-head"><b id="viewer3d-mode">3D-просмотр</b><div class="viewer3d-actions"><button type="button" class="ghost-btn" id="viewer3d-explode">Разнести</button><button type="button" class="ghost-btn" id="viewer3d-reset">Сбросить вид</button></div></div>
             <div class="viewer3d-row">
               <div id="viewer3d" class="viewer3d"></div>
-              <figure class="prerender-card"><img id="prerender3d" alt="Пререндер собранного изделия"><figcaption>Готовое изделие · фанера 3 мм</figcaption></figure>
+              <figure class="prerender-card"><img id="prerender3d" alt="Фотореалистичный пререндер собранного изделия"><figcaption id="prerender-caption">Фотореалистичный пререндер · фанера 3 мм</figcaption><div class="photo-tools"><label class="photo-upload">Загрузить фото<input id="photo-input" type="file" accept="image/*"></label><button type="button" class="link" id="photo-clear">Сбросить</button></div></figure>
             </div>
             <div class="assembly-check" id="assembly-check"></div>
             <p class="hint">Поверните мышью или пальцем, колесо — масштаб, двойной щелчок — сброс.</p>

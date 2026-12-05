@@ -98,6 +98,7 @@ const state = {
   filter: { cat: 'all', q: '', sort: 'popular', fav: false },
   engraving: null,
   viewer3d: null,
+  exploded3d: false,
 };
 
 const conv = {
@@ -386,7 +387,11 @@ function render3D() {
   state.viewer3d = new Viewer3D(container, state.prepared, preview);
   const mode = document.getElementById('viewer3d-mode');
   if (mode) mode.textContent = preview || state.prepared.parts.length <= 1 ? 'Собранное изделие' : '3D-детали';
-  document.getElementById('viewer3d-reset').onclick = () => state.viewer3d?.reset();
+  document.getElementById('viewer3d-reset').onclick = () => { state.exploded3d = false; state.viewer3d?.setExploded(false); state.viewer3d?.reset(); };
+  document.getElementById('viewer3d-explode').onclick = () => {
+    state.exploded3d = !state.exploded3d;
+    state.viewer3d?.setExploded(state.exploded3d);
+  };
   const check = document.getElementById('assembly-check');
   if (check) {
     const a = state.prepared.assembly || { ok: false, issues: ['нет проверки'] };
@@ -396,27 +401,69 @@ function render3D() {
       : `⚠ ${a.issues.map(esc).join('; ')}`;
   }
   const img = document.getElementById('prerender3d');
+  const caption = document.getElementById('prerender-caption');
+  const photoKey = `raskroy.photo.v1.${state.prepared.model.id}`;
+  const savedPhoto = loadJson(photoKey, null);
   if (img) {
     img.removeAttribute('src');
-    setTimeout(() => {
-      if (!state.viewer3d) return;
-      const data = state.viewer3d.snapshot();
-      if (data) img.src = data;
-    }, 180);
+    if (savedPhoto) {
+      img.src = savedPhoto;
+      if (caption) caption.textContent = 'Фото готового изделия';
+    } else {
+      setTimeout(() => {
+        if (!state.viewer3d) return;
+        const data = state.viewer3d.snapshot();
+        if (data) img.src = data;
+        if (caption) caption.textContent = 'Фотореалистичный пререндер · фанера 3 мм';
+      }, 180);
+    }
   }
+  const photoInput = document.getElementById('photo-input');
+  if (photoInput) {
+    photoInput.value = '';
+    photoInput.onchange = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const im = new Image();
+        im.onload = () => {
+          const sc = Math.min(1, 900 / im.width);
+          const c = document.createElement('canvas');
+          c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          const data = c.toDataURL('image/jpeg', 0.86);
+          try { localStorage.setItem(photoKey, JSON.stringify(data)); } catch { /* ignore */ }
+          img.src = data;
+          if (caption) caption.textContent = 'Фото готового изделия';
+          toast('Фото добавлено');
+        };
+        im.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    };
+  }
+  const photoClear = document.getElementById('photo-clear');
+  if (photoClear) photoClear.onclick = () => {
+    try { localStorage.removeItem(photoKey); } catch { /* ignore */ }
+    if (caption) caption.textContent = 'Фотореалистичный пререндер · фанера 3 мм';
+    const data = state.viewer3d?.snapshot();
+    if (data) img.src = data;
+    toast('Фото сброшено');
+  };
 }
 
 function renderAssemblyTab() {
   const model = state.prepared.model;
   const info = model.info || {};
-  const steps = (info.steps || []).map((s) => `<div class="step"><span>${esc(s)}</span></div>`).join('');
+  const steps = (info.steps || []).map((s, i) => `<div class="step"><span class="step-num">${i + 1}</span><span>${esc(s)}</span></div>`).join('');
   const tips = (info.tips || []).map((t) => `<li>${esc(t)}</li>`).join('');
-  const previewData = autoAssembledPreview(state.prepared);
-  const preview = previewData ? `<div class="assembled-preview"><div class="assembled-label">Так будет выглядеть собранное изделие</div>${productPreviewSvg(previewData)}</div>` : '';
+  const partChips = state.prepared.parts.map((part, i) => `<span class="part-chip"><b>${i + 1}</b> ${esc(part.name)}${part.qty > 1 ? ` × ${part.qty}` : ''}</span>`).join('');
   document.getElementById('tab-assembly').innerHTML = `<div class="assembly">
-    ${preview}
+    <div class="assembly-summary"><b>${state.prepared.stats.partCount} ${plural(state.prepared.stats.partCount, 'деталь', 'детали', 'деталей')}</b> · ${state.prepared.stats.sheets} ${plural(state.prepared.stats.sheets, 'лист', 'листа', 'листов')} · все номера совпадают с деталями на листе и в 3D</div>
     <p>${esc(info.about || model.summary)}</p>
-    ${steps ? `<h3>Порядок сборки</h3><div class="steps">${steps}</div>` : ''}
+    <h3>1. Разложите детали по номерам</h3><div class="assembly-parts">${partChips}</div>
+    ${steps ? `<h3>2. Порядок сборки</h3><div class="steps">${steps}</div>` : ''}
     ${tips ? `<div class="tips"><b>Советы</b><ul>${tips}</ul></div>` : ''}
   </div>`;
 }
