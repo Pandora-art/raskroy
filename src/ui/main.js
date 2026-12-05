@@ -438,6 +438,7 @@ function autoAssembledPreview(prepared) {
   if (id === 'plane') return { kind: 'plane', W: 170, D: 80, H: 80, label: model.name };
   if (id === 'boat-toy') return { kind: 'boat', W: 170, D: 70, H: 110, label: model.name };
   if (id === 'rocket-toy') return { kind: 'rocket', W: 70, H: 180, D: 70, label: model.name };
+  if (id === 'dino') return { kind: 'dino', W: 160, D: 70, H: 130, label: model.name };
   if (id === 'constructor-organizer') return { kind: 'box', W: 190, D: 120, H: 120, lid: false, tray: true, label: model.name };
   if (['phone-stand', 'tablet-stand', 'headphone-stand', 'laptop-dock', 'watch-stand', 'spice-rack', 'wine-holder', 'key-holder', 'magazine-holder', 'recipe-stand', 'remote-holder', 'controller-stand', 'board-stand', 'mug-tree', 'plant-stand', 'stacking-rings', 'spinning-top'].includes(id)) {
     return { kind: 'stand', W: Math.min(180, d.W), D: Math.min(140, d.D), H: Math.min(180, Math.max(100, d.H)), label: model.name };

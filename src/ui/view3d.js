@@ -368,6 +368,26 @@ function rocketScene(p) {
   for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; panel(group, 8, 40, 30, 0xc48150, Math.cos(a) * W * 0.38, 20, Math.sin(a) * W * 0.38, 0, a, 0); }
   return { group, mode: 'assembled' };
 }
+function dinoScene() {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(28, 24, 18), woodMaterial(0xd9a36f));
+  body.scale.set(1.5, 0.9, 0.9); body.position.set(0, 60, 0); group.add(body);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(9, 13, 55, 16), woodMaterial(0xd9a36f));
+  neck.position.set(35, 85, 0); neck.rotation.z = -0.45; group.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(14, 18, 14), woodMaterial(0xe4c79e));
+  head.position.set(52, 108, 0); group.add(head);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(9, 60, 16), woodMaterial(0xc48150));
+  tail.position.set(-48, 70, 0); tail.rotation.z = -1.2; group.add(tail);
+  for (const [x, z] of [[-18, -16], [-18, 16], [18, -16], [18, 16]]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 38, 12), woodMaterial(0xc48150));
+    leg.position.set(x, 25, z); group.add(leg);
+  }
+  for (const x of [-20, 0, 20]) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(5, 16, 8), woodMaterial(0xb96f43));
+    spike.position.set(x, 86, 0); group.add(spike);
+  }
+  return { group, mode: 'assembled' };
+}
 function bboxOf(part) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const [x, y] of part.outline) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); }
@@ -426,6 +446,7 @@ export class Viewer3D {
       if (p.kind === 'puzzle') return puzzleScene(p);
       if (p.kind === 'stand') return standScene(p);
       if (p.kind === 'rocket') return rocketScene(p);
+      if (p.kind === 'dino') return dinoScene(p);
       return boxScene(p);
     }
     const model = this.prepared.model;
