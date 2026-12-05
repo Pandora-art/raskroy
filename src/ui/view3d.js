@@ -473,6 +473,26 @@ export class Viewer3D {
   }
 
   build() {
+    if (this.prepared.model.id === 'dino') return actualScene(this.prepared);
+    const p = this.preview;
+    if (p) {
+      if (p.kind === 'house') return houseScene(p);
+      if (p.kind === 'calendar') return calendarScene(p);
+      if (p.kind === 'dollhouse') return dollhouseScene(p);
+      if (p.kind === 'lighthouse') return lighthouseScene(p);
+      if (p.kind === 'car') return carScene(p);
+      if (p.kind === 'windmill') return windmillScene(p);
+      if (p.kind === 'ferris') return ferrisScene(p);
+      if (p.kind === 'gears') return gearsScene(p);
+      if (p.kind === 'tower') return towerScene(p);
+      if (p.kind === 'bridge') return bridgeScene(p);
+      if (p.kind === 'plane') return planeScene(p);
+      if (p.kind === 'boat') return boatScene(p);
+      if (p.kind === 'puzzle') return puzzleScene(p);
+      if (p.kind === 'stand') return standScene(p);
+      if (p.kind === 'rocket') return rocketScene(p);
+      return boxScene(p);
+    }
     return actualScene(this.prepared);
   }
 
