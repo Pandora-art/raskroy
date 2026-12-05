@@ -260,6 +260,57 @@ function gearsScene(p) {
   panel(group, 6, 58, 2, 0x6b4226, 10, 100, 8);
   return { group, mode: 'assembled' };
 }
+function towerScene(p) {
+  const group = new THREE.Group();
+  const W = p.W || 80, D = p.D || 80, H = p.H || 180;
+  panel(group, W, H, D, 0xe4c79e, 0, H / 2, 0);
+  panel(group, W + 12, 6, D + 12, 0xd2a97b, 0, H + 3, 0);
+  for (const [x, z] of [[-W/2, -D/2], [-W/2, D/2], [W/2, -D/2], [W/2, D/2]]) panel(group, 14, 18, 14, 0xc48150, x, H + 14, z);
+  panel(group, 26, 34, 2, 0x8d552f, 0, 20, -D/2 - 2);
+  return { group, mode: 'assembled' };
+}
+function bridgeScene(p) {
+  const group = new THREE.Group();
+  const W = p.W || 190, D = p.D || 80, H = p.H || 90;
+  panel(group, W, 10, D, 0xe4c79e, 0, 8, 0);
+  for (const z of [-D/2, D/2]) panel(group, W, 10, 4, 0xc48150, 0, H - 6, z);
+  for (const x of [-W/2, W/2]) for (const z of [-D/2, D/2]) panel(group, 8, H, 8, 0xd2a97b, x, H/2, z);
+  return { group, mode: 'assembled' };
+}
+function planeScene(p) {
+  const group = new THREE.Group();
+  const W = p.W || 160, D = p.D || 70, H = p.H || 80;
+  panel(group, W, 18, 18, 0xd9b27e, 0, 38, 0);
+  panel(group, W * 0.46, 5, D * 1.5, 0xe7c48e, 0, 44, 0);
+  panel(group, 30, 4, 40, 0xd9a36f, -W * 0.42, 54, 0);
+  panel(group, 5, 46, 5, 0xc48150, -W / 2 - 4, 48, 0);
+  for (const x of [-W * 0.25, W * 0.25]) for (const z of [-12, 12]) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 6, 16), new THREE.MeshStandardMaterial({ color: 0x6a4328 }));
+    wheel.rotation.x = Math.PI / 2; wheel.position.set(x, 18, z); group.add(wheel);
+  }
+  return { group, mode: 'assembled' };
+}
+function boatScene(p) {
+  const group = new THREE.Group();
+  const W = p.W || 160, D = p.D || 60, H = p.H || 100;
+  panel(group, W, 26, D, 0xc48150, 0, 13, 0);
+  panel(group, 10, H, 10, 0xd2a97b, 0, 26 + H / 2, 0);
+  const sail = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xf3dfbd, side: THREE.DoubleSide }));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 30, 0, 0, 120, 0, 50, 60, 0], 3));
+  g.computeVertexNormals(); sail.geometry = g; group.add(sail);
+  panel(group, W * 0.9, 4, D * 0.8, 0xe7c48e, 0, 28, 0);
+  return { group, mode: 'assembled' };
+}
+function puzzleScene() {
+  const group = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const g = new THREE.BoxGeometry(100, 22, 22);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: PALETTE[i] }));
+    m.position.set(0, i * 18 - 45, (i % 2) * 16); m.rotation.y = i * 0.12; m.castShadow = true; group.add(m);
+  }
+  return { group, mode: 'assembled' };
+}
 function bboxOf(part) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const [x, y] of part.outline) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); }
@@ -308,6 +359,11 @@ export class Viewer3D {
       if (p.kind === 'windmill') return windmillScene(p);
       if (p.kind === 'ferris') return ferrisScene(p);
       if (p.kind === 'gears') return gearsScene(p);
+      if (p.kind === 'tower') return towerScene(p);
+      if (p.kind === 'bridge') return bridgeScene(p);
+      if (p.kind === 'plane') return planeScene(p);
+      if (p.kind === 'boat') return boatScene(p);
+      if (p.kind === 'puzzle') return puzzleScene(p);
       return boxScene(p);
     }
     const model = this.prepared.model;

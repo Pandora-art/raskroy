@@ -444,7 +444,7 @@ function start() {
       applicationName: APP_NAME,
       applicationVersion: VERSION,
       copyright: '© 2026 Раскрой. Свободная программа (лицензия MIT).',
-      credits: 'Бесплатная программа для лазерной резки фанеры: 73 объёмных макета, раскладка на A4 и меньше, SVG/DXF.\nРаботает без интернета.',
+      credits: 'Бесплатная программа для лазерной резки фанеры: 223 объёмных макета, раскладка на A4 и меньше, SVG/DXF.\nРаботает без интернета.',
     });
     if (IS_MAC && !app.isPackaged && fs.existsSync(ICON_PATH)) app.dock.setIcon(ICON_PATH);
     createWindow();

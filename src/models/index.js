@@ -10,6 +10,7 @@ import { boxes100 } from './collection100.js';
 import constructorOrganizer from './constructorOrganizer.js';
 import families from './families.js';
 import complex from './complex.js';
+import extra150 from './extra150.js';
 
 // Удаляем плоские модели, подставки под чашки и однотипные серии.
 const REMOVE = new Set([
@@ -33,7 +34,7 @@ const trimSeries = (m) => {
   if (m.id.startsWith('bx-')) return !KEEP_BX.has(m.id);
   return false;
 };
-const filteredModels = [...desk, ...kitchen, ...storage, ...decor, ...toys, ...extra, ...practical, ...boxes100, ...constructorOrganizer, ...complex, ...families]
+const filteredModels = [...desk, ...kitchen, ...storage, ...decor, ...toys, ...extra, ...practical, ...boxes100, ...constructorOrganizer, ...complex, ...extra150, ...families]
   .filter((m) => !REMOVE.has(m.id) && !isFlat(m) && !trimSeries(m));
 
 export const MODELS = filteredModels;
@@ -46,6 +47,10 @@ export const CATEGORIES = [
   { id: 'decor', name: 'Декор' },
   { id: 'toys', name: 'Игрушки' },
   { id: 'garden', name: 'Сад' },
+  { id: 'architecture', name: 'Архитектура' },
+  { id: 'transport', name: 'Транспорт' },
+  { id: 'mechanisms', name: 'Механизмы' },
+  { id: 'games', name: 'Игры' },
 ];
 
 export const LEVELS = { 1: 'Просто', 2: 'Средне', 3: 'Сложно' };
